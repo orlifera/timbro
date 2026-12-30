@@ -5,6 +5,7 @@ namespace Timbro.Core;
 public sealed class FolderStamp(Func<string, FileAttributes> get, Action<string, FileAttributes> set)
 {
     const FileAttributes Hidden = FileAttributes.Hidden | FileAttributes.System;
+    const FileAttributes Marks = FileAttributes.ReadOnly | FileAttributes.System;
     static string Ini(string folder) => Path.Combine(folder, "desktop.ini");
     static byte[]? Read(string file)
     {
@@ -19,7 +20,7 @@ public sealed class FolderStamp(Func<string, FileAttributes> get, Action<string,
     {
         var file = Read(Ini(folder)); bool old = Ico.Ours(DesktopIni.Icon(file));
         if (old) file = DesktopIni.WithIconOf(file!, null);
-        return new() { File = file, FileAttributes = file == null ? 0 : (int)get(Ini(folder)), FileTime = file == null ? default : File.GetLastWriteTimeUtc(Ini(folder)), Marked = !(old && file == null) && (get(folder) & (FileAttributes.ReadOnly | FileAttributes.System)) != 0 };
+        return new() { File = file, FileAttributes = file == null ? 0 : (int)get(Ini(folder)), FileTime = file == null ? default : File.GetLastWriteTimeUtc(Ini(folder)), Marks = old && file == null ? 0 : (int)(get(folder) & Marks) };
     }
     /// What the item will be after Put. Save it first: then a crash halfway can still be undone.
     public static (Item Item, byte[] Ini) Plan(Item i, byte[] ico)
@@ -32,21 +33,22 @@ public sealed class FolderStamp(Func<string, FileAttributes> get, Action<string,
     {
         var time = Directory.GetLastWriteTimeUtc(folder); var file = Path.Combine(folder, icon);
         Write(file, ico, Hidden); Write(Ini(folder), ini, Hidden);
-        var a = get(folder); if ((a & (FileAttributes.ReadOnly | FileAttributes.System)) == 0) set(folder, a | FileAttributes.ReadOnly);
+        var a = get(folder); if ((a & Marks) == 0) set(folder, a | FileAttributes.ReadOnly);
         Clear(folder, icon); Directory.SetLastWriteTimeUtc(folder, time);
     }
     /// Brings back what Keep found, byte for byte. What somebody else has changed in desktop.ini since then stays.
     public void Undo(Item i)
     {
         string folder = i.Path, ini = Ini(folder); var b = i.Before ?? new(); var now = Read(ini); var time = Directory.GetLastWriteTimeUtc(folder);
-        bool unmark = !b.Marked;
+        bool ours = true;
         if (now == null || Ico.Hash(now) == i.Written || (b.File != null && now.AsSpan().SequenceEqual(b.File))) Back(b.File);
         else if (Ico.Ours(DesktopIni.Icon(now)))
         {
-            var rest = DesktopIni.WithIconOf(now, b.File); if (rest == null) Back(null); else { Write(ini, rest, Hidden); unmark = false; }
+            var rest = DesktopIni.WithIconOf(now, b.File); if (rest == null) Back(null); else { Write(ini, rest, Hidden); ours = b.Marks != 0; }
         }
-        else unmark = false; // somebody chose another icon
-        if (unmark) { var a = get(folder); if ((a & FileAttributes.ReadOnly) != 0) set(folder, a & ~FileAttributes.ReadOnly); }
+        else ours = false; // somebody chose another icon
+        // Windows may have put one mark in the place of the other.
+        if (ours) { var a = get(folder); var back = a & ~Marks | (FileAttributes)b.Marks; if (back != a) set(folder, back); }
         Clear(folder, null); Directory.SetLastWriteTimeUtc(folder, time);
 
         void Back(byte[]? file)

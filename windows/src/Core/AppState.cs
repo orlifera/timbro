@@ -9,8 +9,8 @@ public sealed record Before
     public byte[]? File { get; init; }
     public int FileAttributes { get; init; }
     public DateTime FileTime { get; init; }
-    /// Whether the folder already had the read-only or system mark that makes Windows look into desktop.ini.
-    public bool Marked { get; init; }
+    /// The folder's own read-only and system marks. One of them makes Windows look into desktop.ini.
+    public int Marks { get; init; }
     /// The icon a shortcut had: a file, possibly none, and a number.
     public string Icon { get; init; } = "";
     public int IconIndex { get; init; }

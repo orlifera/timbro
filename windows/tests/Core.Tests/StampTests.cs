@@ -39,6 +39,7 @@ public class StampTests
         var i = Put(Put(Fresh, one), two); var now = File.ReadAllBytes(Ini); var read = wide ? Encoding.Unicode.GetString(now, 2, now.Length - 2) : Encoding.Latin1.GetString(now);
         Assert.Equal($"\r\n[.ShellClassInfo]\r\nIconResource={Ico.Name(two)},0\r\nLocalizedResourceName=@%SystemRoot%\\system32\\shell32.dll,-21770\r\nInfoTip=Hello\r\n[ViewState]\r\nIconFile=not this one\r\n\r\n", read);
         Assert.Equal(FileAttributes.Directory | FileAttributes.System, Get(folder)); // the mark it had is enough
+        marks[folder] = FileAttributes.Directory | FileAttributes.ReadOnly; // what Windows makes of it
         Stamp.Undo(i); Assert.Equal(own, File.ReadAllBytes(Ini)); Assert.Equal(FileAttributes.Hidden, Get(Ini)); Assert.Equal(time, File.GetLastWriteTimeUtc(Ini)); Assert.Equal(FileAttributes.Directory | FileAttributes.System, Get(folder)); Assert.Equal(["desktop.ini"], Files);
     }
     [Fact] public void ChangesOfOthersStay()
@@ -58,7 +59,7 @@ public class StampTests
     }
     [Fact] public void AnIconOfAnotherTimbroIsNotAnOriginal()
     {
-        Put(Fresh, one); var i = Put(Fresh, two); Assert.Null(i.Before!.File); Assert.False(i.Before.Marked); Stamp.Undo(i); Assert.Empty(Files); Assert.Equal(FileAttributes.Directory, Get(folder));
+        Put(Fresh, one); var i = Put(Fresh, two); Assert.Null(i.Before!.File); Assert.Equal(0, i.Before.Marks); Stamp.Undo(i); Assert.Empty(Files); Assert.Equal(FileAttributes.Directory, Get(folder));
         File.WriteAllText(Ini, "[.ShellClassInfo]\r\nInfoTip=x\r\n"); marks[folder] = FileAttributes.Directory | FileAttributes.ReadOnly;
         Put(Fresh, one); i = Put(Fresh, two); Stamp.Undo(i); Assert.Equal("[.ShellClassInfo]\r\nInfoTip=x\r\n", File.ReadAllText(Ini)); Assert.True(Get(folder).HasFlag(FileAttributes.ReadOnly));
     }

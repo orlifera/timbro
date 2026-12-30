@@ -57,4 +57,4 @@ Needs the .NET 10 SDK, on Windows, macOS or Linux.
 
 `TIMBRO_DATA=C:\some\folder` runs it with other settings than your own. That copy can only change icons inside that folder, or in the ones that `TIMBRO_ONLY` names, with `;` between them.
 
-Two things that cost time. Explorer needs one message for a new folder icon, `SHCNE_UPDATEITEM`. With another one right before it, it keeps the old icon. And it remembers icons by file name, so every new icon gets a new name.
+What cost time: Explorer remembers icons by file name, so every new icon gets a new name. It also remembers `desktop.ini`. Writing the file and sending `SHCNE_UPDATEITEM` was not enough, and the desktop kept the old icon now and then. Setting the icon once more with `SHGetSetFolderCustomSettings` and sending `SHUpdateImage` for the old one works. That call also puts the read-only mark in the place of a folder's system mark, so both are saved.
