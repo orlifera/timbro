@@ -28,12 +28,13 @@ sealed class Engine
     {
         Store = new(Host.DataFolder) { Problem = m => { failed = true; Host.Log("could not save: " + m); } };
         // TIMBRO_ONLY=folder;folder says where a copy with test settings may change icons. Otherwise only in its own data folder.
+        later.Tick += (_, _) => { later.Stop(); foreach (var p in again) Stamper.Tell(p); again.Clear(); };
         stamper = new(Host.DataFolder, Host.CustomData == null ? null : (Host.Env("ONLY") ?? Host.DataFolder).Split(';'));
     }
     public void Start()
     {
         ReadTheme(); Host.Every(20, ReadTheme); Messages.On("app.tavolozza.palette", ReadTheme);
-        Messages.Watch((IntPtr _, int m, IntPtr w, IntPtr _, ref bool _) => { if (m == Native.WM_SETTINGCHANGE && w == Native.SPI_SETDESKWALLPAPER) ReadTheme(); return 0; });
+        Messages.Watch((IntPtr _, int m, IntPtr w, IntPtr _, ref bool _) => { if (m == Native.WM_SETTINGCHANGE && w == Native.SPI_SETDESKWALLPAPER) System.Windows.Application.Current.Dispatcher.BeginInvoke(ReadTheme); return 0; });
     }
     public void ReadTheme()
     {
@@ -43,7 +44,8 @@ sealed class Engine
         if (from) wallpaper = null;
         else
         {
-            var (picture, plain) = Wallpaper(); var stamp = picture == null ? $"plain {plain.Hex}" : $"{picture} {File.GetLastWriteTimeUtc(picture).Ticks}"; if (stamp == wallpaper) return;
+            if (Wallpaper() is not var (picture, plain)) { if (started) return; (picture, plain) = (null, new Ink(0x24405c)); } // Windows doesn't say: next time
+            var stamp = picture == null ? $"plain {plain.Hex}" : $"{picture} {File.GetLastWriteTimeUtc(picture).Ticks}"; if (stamp == wallpaper) return;
             wallpaper = stamp; next = picture != null && Read(picture) is { } p ? Palette.Of(Path.GetFileNameWithoutExtension(picture), p) : Palette.Of(plain.Hex, [new(Lab.Of(plain), 1)]);
         }
         started = true;
@@ -54,7 +56,7 @@ sealed class Engine
         Changed?.Invoke();
     }
     /// The picture on the desktop of the main display, or the plain colour behind it.
-    static (string? Picture, Ink Plain) Wallpaper()
+    static (string? Picture, Ink Plain)? Wallpaper()
     {
         string? path = null; uint colour = 0;
         try
@@ -72,7 +74,7 @@ sealed class Engine
             }
             finally { Marshal.FinalReleaseComObject(d); }
         }
-        catch (Exception e) when (e is COMException or InvalidOperationException) { Host.Log("no wallpaper: " + e.Message); }
+        catch (Exception e) when (e is COMException or InvalidOperationException) { Host.Log("no wallpaper: " + e.Message); return null; }
         return (File.Exists(path) ? path : null, new((colour & 255) << 16 | (colour & 0xff00) | colour >> 16 & 255));
     }
     static List<Swatch>? Read(string picture)
@@ -127,15 +129,18 @@ sealed class Engine
 
     void Change(IEnumerable<Item> items, Func<Item, Item> work, bool quiet = false)
     {
-        Notice = null;
-        foreach (var i in items.ToList())
+        Notice = null; items = items.ToList();
+        foreach (var i in items)
         {
             try { Save(work(i)); Problems.Remove(i.Path); }
             catch (Problem e) { Problems[i.Path] = e.Message; }
             catch (IOException e) { Problems[i.Path] = "Timbro could not save its list: " + e.Message; }
         }
         if (!quiet) Changed?.Invoke();
+        // Explorer sees the files change and looks before the last one is written. Then it doesn't listen for a moment.
+        again.UnionWith(items.Select(i => i.Path)); later.Stop(); later.Start();
     }
+    readonly HashSet<string> again = new(StringComparer.OrdinalIgnoreCase); readonly System.Windows.Threading.DispatcherTimer later = new() { Interval = TimeSpan.FromSeconds(1.5) };
     /// Invented things, for the pictures.
     public void Sample(bool empty, bool problem)
     {

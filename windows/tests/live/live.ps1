@@ -58,7 +58,8 @@ function Drag($from, $to) {
 }
 function ShellIcon($path, $name) { & pwsh -NoProfile -File "$PSScriptRoot/shell.ps1" $path "$Out/$name.png" | Out-Null; return New-Object System.Drawing.Bitmap "$Out/$name.png" }
 function Near($c, $want, $by) { [math]::Abs($c.R - $want[0]) -le $by -and [math]::Abs($c.G - $want[1]) -le $by -and [math]::Abs($c.B - $want[2]) -le $by }
-function Same($a, $b) { foreach ($x in 0..47) { foreach ($y in 0..47) { if ($a.GetPixel($x, $y) -ne $b.GetPixel($x, $y)) { return $false } } }; return $true }
+# Drawing an icon rounds, so the same one can differ by 1.
+function Same($a, $b) { foreach ($x in 0..47) { foreach ($y in 0..47) { $c = $b.GetPixel($x, $y); $d = $a.GetPixel($x, $y); if (-not (Near $d ($c.R, $c.G, $c.B) 2) -or [math]::Abs($d.A - $c.A) -gt 2) { return $false } } }; return $true }
 # The front of a folder of 48 pixels, low at the left, where no symbol is.
 function Front48($b) { $b.GetPixel(6, 36) }
 # How many pixels of the icon on the desktop have the colour of the front.
@@ -119,6 +120,13 @@ Check 'desktop.ini and the icon are hidden' (@(Get-ChildItem $plain).Count -eq 1
 [Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-stamped'
 foreach ($n in 'Projects', 'Dive logs') { $k = Count $d $n $gold48; $k0 = Count $desk0 $n $gold48; Check "the desktop shows it: $n" ($k -gt 250 -and $k -lt 1800 -and $k0 -lt 100) "$k pixels, before $k0" }
 
+# TEMPORARY
+if ((Count $d 'Dive logs' $gold48) -lt 250) {
+  Add-Type 'using System; using System.Runtime.InteropServices; public static class Dg { [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string p, IntPtr n); }'
+  [Dg]::SHChangeNotify(0x2000, 0x3005, $own, 0); Start-Sleep 4; $q = Picture 'diag-1'; "  diag item: $(Count $q 'Dive logs' $gold48)"
+  $o = (Get-Item $own -Force).LastWriteTimeUtc; (Get-Item $own -Force).LastWriteTimeUtc = [DateTime]::UtcNow; [Dg]::SHChangeNotify(0x2000, 0x3005, $own, 0); Start-Sleep 4; $q = Picture 'diag-2'; "  diag new time: $(Count $q 'Dive logs' $gold48)"; (Get-Item $own -Force).LastWriteTimeUtc = $o
+  [Dg]::SHChangeNotify(0x1000, 0x3005, $desk, 0); Start-Sleep 4; $q = Picture 'diag-3'; "  diag desktop: $(Count $q 'Dive logs' $gold48)"
+}
 [Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 1; Press $app 'Keep up with the colours'; Check 'the switch is saved' ((State).keepUp -eq $true)
 Copy-Item $blue "$live.new"; Move-Item "$live.new" $live -Force; [More]::Post('app.tavolozza.palette'); Start-Sleep 4
 $b = ShellIcon $plain 'shell-plain-blue'; Check 'new colours from Tavolozza reach the folder' (Near (Front48 $b) $blue48 10) (Front48 $b)

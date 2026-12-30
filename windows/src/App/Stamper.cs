@@ -145,6 +145,6 @@ sealed class Stamper
             Host.Log($"{i.Path}: {e}"); throw new Problem($"Windows did not allow a new icon for {i.Name}. It may be read-only, in use, or belong to somebody else.");
         }
     }
-    /// Explorer and the desktop show the change at once. This one message, and no other before it: after two, Explorer keeps the old icon.
-    static void Tell(string path) => Native.SHChangeNotify(Native.SHCNE_UPDATEITEM, Native.SHCNF_PATH | Native.SHCNF_FLUSHNOWAIT, path, 0);
+    /// Explorer and the desktop show the change at once.
+    public static void Tell(string path) => Native.SHChangeNotify(Native.SHCNE_UPDATEITEM, Native.SHCNF_PATH | Native.SHCNF_FLUSHNOWAIT, path, 0);
 }
