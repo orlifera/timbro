@@ -1,0 +1,60 @@
+{
+  "dark" : {
+    "accent" : "#ef9399",
+    "ansi" : [
+      "#563a3b",
+      "#e5968d",
+      "#86bf88",
+      "#c9aa63",
+      "#8aafec",
+      "#ca9ad4",
+      "#56c1c6",
+      "#c9b1b1",
+      "#957879",
+      "#ffb0a7",
+      "#9fd9a0",
+      "#e3c47c",
+      "#a9c9fd",
+      "#e5b3ee",
+      "#72dbe0",
+      "#f6e7e7"
+    ],
+    "background" : "#2c1315",
+    "border" : "#563a3b",
+    "muted" : "#957879",
+    "onAccent" : "#2c1315",
+    "subtext" : "#c9b1b1",
+    "surface" : "#391f21",
+    "text" : "#f6e7e7"
+  },
+  "light" : {
+    "accent" : "#9f4b53",
+    "ansi" : [
+      "#291f1c",
+      "#964e48",
+      "#3f7542",
+      "#7e6213",
+      "#44669e",
+      "#7f5288",
+      "#067479",
+      "#614e47",
+      "#947971",
+      "#803a35",
+      "#2b602e",
+      "#684e01",
+      "#315288",
+      "#6b3f73",
+      "#055e62",
+      "#e9c9be"
+    ],
+    "background" : "#fef2ee",
+    "border" : "#e9c9be",
+    "muted" : "#947971",
+    "onAccent" : "#fef2ee",
+    "subtext" : "#614e47",
+    "surface" : "#f6e5e0",
+    "text" : "#291f1c"
+  },
+  "name" : "Ember",
+  "version" : 1
+}

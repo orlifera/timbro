@@ -1,0 +1,8 @@
+{
+  "app": "build/Build/Products/Debug/Timbro.app/Contents/MacOS/Timbro",
+  "env": {"TIMBRO_DATA": "$DATA", "TIMBRO_SNAPSHOT": "$OUT"},
+  "shots": [
+    {"name": "window", "copies": {"palette.json": "palette.json"}, "files": {"state.json": {"keepUp": true, "items": [{"path": "$DATA/Downloads", "stamped": true, "symbol": "arrow.down"}, {"path": "$DATA/Documents", "stamped": false, "symbol": "doc.text"}, {"path": "$DATA/Dive logs", "stamped": false, "symbol": "water.waves"}, {"path": "$DATA/Side projects", "stamped": true, "symbol": "hammer"}, {"path": "$DATA/Recipes", "stamped": false}]}}},
+    {"name": "window-empty", "copies": {"palette.json": "palette.json"}}
+  ]
+}
