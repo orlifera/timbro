@@ -95,7 +95,7 @@ $w = New-Object -ComObject WScript.Shell
 $s = $w.CreateShortcut($link); $s.TargetPath = "$env:windir\system32\notepad.exe"; $s.IconLocation = '%SystemRoot%\system32\shell32.dll,23'; $s.Save()
 $s = $w.CreateShortcut($start); $s.TargetPath = "$env:windir\system32\notepad.exe"; $s.Arguments = '/a b'; $s.Save()
 foreach ($h in ([Win]::Of(0) | Where-Object { [Win]::Class($_) -notin 'Progman', 'WorkerW', 'Shell_TrayWnd' -and [Win]::Title($_) })) { [Win]::ShowWindow($h, 6) | Out-Null }
-Start-Sleep 4
+Check 'the desktop shows the new things' (Until 40 { [More]::OnDesktop('Projects') -and [More]::OnDesktop('Dive logs') -and [More]::OnDesktop('Notes') }); Start-Sleep 5 # it takes its time
 $was = @{ plain = Look $plain; own = Look $own; link = LookLink $link; start = LookLink $start }; $iconWas = @{ link = IconOf $link; start = IconOf $start }
 $p0 = ShellIcon $plain 'shell-plain-before'; $o0 = ShellIcon $own 'shell-own-before'; $l0 = ShellIcon $link 'shell-link-before'; $s0 = ShellIcon $start 'shell-start-before'
 $desk0 = Picture 'desktop-before'
@@ -139,21 +139,6 @@ $x = @((ShellIcon $plain 'shell-plain-after'), (ShellIcon $own 'shell-own-after'
 Check 'undo: Windows shows the old icons' ((Same $x[0] $p0) -and (Same $x[1] $o0) -and (Same $x[2] $l0) -and (Same $x[3] $s0))
 Check 'undo: nothing is left in the data folder' (@(Get-ChildItem "$($app.Data)/Icons", "$($app.Data)/Icons before Timbro" -File).Count -eq 0)
 [Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-after'; foreach ($n in 'Projects', 'Dive logs', 'Notes') { $k = Changed $desk0 $d $n; Check "undo: the desktop looks as before: $n" ($k -lt 40) "$k pixels differ" }
-# TEMPORARY
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Dg { [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string p, IntPtr n); [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHUpdateImage(string f, int i, uint fl, int im); }'
-function Diag($what) { [Dg]::SHChangeNotify(0x2000, 0x3005, $own, 0); Start-Sleep 3; $q = Picture "diag-$($what -replace ' ', '-')"; "  diag ${what}: $(Changed $desk0 $q 'Dive logs')" }
-$ini = "$own\desktop.ini"
-Diag 'tell'
-(Get-Item $own -Force).Attributes = 'Directory, ReadOnly'; Diag 'folder readonly'
-(Get-Item $own -Force).Attributes = 'Directory, System'; Diag 'folder system again'
-(Get-Item $own -Force).Attributes = 'Directory, System, ReadOnly'; Diag 'folder both'
-(Get-Item $ini -Force).LastWriteTimeUtc = [DateTime]::UtcNow; Diag 'ini new time'
-(Get-Item $ini -Force).Attributes = 'Hidden, System'; Diag 'ini marks'
-[Dg]::SHUpdateImage("$env:windir\system32\shell32.dll", -44, 0, 43); Diag 'image 43'
-$t = [IO.File]::ReadAllText($ini); (Get-Item $ini -Force).Attributes = 'Normal'; [IO.File]::WriteAllText($ini, $t); Diag 'ini ansi'
-[IO.File]::WriteAllText($ini, $t.Replace('-44', '-28')); Diag 'other icon'
-[IO.File]::WriteAllText($ini, $t); Diag 'and back'
-
 TrayPicture $app 'tray'; StopApp $app
 
 # Folders of Windows are refused even when the list names them.
