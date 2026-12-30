@@ -36,6 +36,8 @@ public static class More {
       return null;
     } finally { VirtualFreeEx(p, at, IntPtr.Zero, 0x8000); CloseHandle(p); }
   }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern void SHChangeNotify(int e, uint f, string p, IntPtr n);
+  public static void Look(string folder) { SHChangeNotify(0x1000, 0x1005, folder, IntPtr.Zero); }
   public static void Post(string m) { PostMessage((IntPtr)0xffff, RegisterWindowMessage(m), IntPtr.Zero, IntPtr.Zero); }
   public static void Wallpaper(string f) { SystemParametersInfo(0x14, 0, f, 3); }
 }
@@ -95,7 +97,8 @@ $w = New-Object -ComObject WScript.Shell
 $s = $w.CreateShortcut($link); $s.TargetPath = "$env:windir\system32\notepad.exe"; $s.IconLocation = '%SystemRoot%\system32\shell32.dll,23'; $s.Save()
 $s = $w.CreateShortcut($start); $s.TargetPath = "$env:windir\system32\notepad.exe"; $s.Arguments = '/a b'; $s.Save()
 foreach ($h in ([Win]::Of(0) | Where-Object { [Win]::Class($_) -notin 'Progman', 'WorkerW', 'Shell_TrayWnd' -and [Win]::Title($_) })) { [Win]::ShowWindow($h, 6) | Out-Null }
-Check 'the desktop shows the new things' (Until 40 { [More]::OnDesktop('Projects') -and [More]::OnDesktop('Dive logs') -and [More]::OnDesktop('Notes') }); Start-Sleep 5 # it takes its time
+# Explorer on this machine can miss what a script makes.
+[More]::Look($desk); Check 'the desktop shows the new things' (Until 40 { [More]::OnDesktop('Projects') -and [More]::OnDesktop('Dive logs') -and [More]::OnDesktop('Notes') }); Start-Sleep 5
 $was = @{ plain = Look $plain; own = Look $own; link = LookLink $link; start = LookLink $start }; $iconWas = @{ link = IconOf $link; start = IconOf $start }
 $p0 = ShellIcon $plain 'shell-plain-before'; $o0 = ShellIcon $own 'shell-own-before'; $l0 = ShellIcon $link 'shell-link-before'; $s0 = ShellIcon $start 'shell-start-before'
 $desk0 = Picture 'desktop-before'
