@@ -67,6 +67,11 @@ function Count($picture, $name, $want) {
   $r = OnDesktop $name; $n = 0
   for ($x = $r[0]; $x -lt $r[2]; $x++) { for ($y = $r[1]; $y -lt $r[3]; $y++) { if (Near $picture.GetPixel($x, $y) $want 14) { $n++ } } }; return $n
 }
+# How many pixels of an icon on the desktop are not the same in two pictures.
+function Changed($a, $b, $name) {
+  $r = OnDesktop $name; $n = 0
+  for ($x = $r[0]; $x -lt $r[2]; $x++) { for ($y = $r[1]; $y -lt $r[1] + 52; $y++) { $c = $b.GetPixel($x, $y); if (-not (Near $a.GetPixel($x, $y) ($c.R, $c.G, $c.B) 12)) { $n++ } } }; return $n
+}
 # Everything that must come back.
 function Look($folder) { $i = "$folder\desktop.ini"; $f = Get-Item $folder -Force; $o = @("$($f.Attributes)", "$($f.LastWriteTimeUtc.Ticks)"); if (Test-Path $i) { $g = Get-Item $i -Force; $o += "$($g.Attributes)", "$($g.LastWriteTimeUtc.Ticks)", (Get-FileHash $i).Hash }; $o += (Get-ChildItem $folder -Force).Name; return $o -join ' | ' }
 function LookLink($f) { $g = Get-Item $f -Force; "$($g.Attributes) | $($g.LastWriteTimeUtc.Ticks) | $((Get-FileHash $f).Hash)" }
@@ -117,7 +122,7 @@ $b = ShellIcon $link 'shell-link-stamped'; Check 'the shortcut on the desktop ha
 $b = ShellIcon $start 'shell-start-stamped'; Check 'the one in the Start menu too, and it opens the same' (-not (Same $b $s0) -and (IconOf $start) -match 'timbro-[0-9a-f]{12}\.ico,0$' -and $w.CreateShortcut($start).Arguments -eq '/a b') (IconOf $start)
 $ini = Get-Content "$own\desktop.ini" -Force -Raw; Check 'the rest of its desktop.ini stays' ($ini -match 'InfoTip=Every dive' -and $ini -match '\[ViewState\]' -and $ini -notmatch 'shell32')
 Check 'desktop.ini and the icon are hidden' (@(Get-ChildItem $plain).Count -eq 1 -and @(Get-ChildItem $plain -Force).Count -eq 3)
-[Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-stamped'
+[Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-stamped'; $k = Changed $desk0 $d 'Notes'; Check 'the desktop shows it: Notes' ($k -gt 500) "$k pixels differ"
 foreach ($n in 'Projects', 'Dive logs') { $k = Count $d $n $gold48; $k0 = Count $desk0 $n $gold48; Check "the desktop shows it: $n" ($k -gt 250 -and $k -lt 1800 -and $k0 -lt 100) "$k pixels, before $k0" }
 
 [Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 1; Press $app 'Keep up with the colours'; Check 'the switch is saved' ((State).keepUp -eq $true)
@@ -133,7 +138,7 @@ Check 'undo: both shortcuts are exactly as before' ((LookLink $link) -eq $was.li
 $x = @((ShellIcon $plain 'shell-plain-after'), (ShellIcon $own 'shell-own-after'), (ShellIcon $link 'shell-link-after'), (ShellIcon $start 'shell-start-after'))
 Check 'undo: Windows shows the old icons' ((Same $x[0] $p0) -and (Same $x[1] $o0) -and (Same $x[2] $l0) -and (Same $x[3] $s0))
 Check 'undo: nothing is left in the data folder' (@(Get-ChildItem "$($app.Data)/Icons", "$($app.Data)/Icons before Timbro" -File).Count -eq 0)
-[Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-after'; foreach ($n in 'Projects', 'Dive logs') { $k = Count $d $n $blue48; $k0 = Count $desk0 $n $blue48; Check "undo: the desktop too: $n" ([math]::Abs($k - $k0) -lt 30) "$k pixels, before $k0" }
+[Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-after'; foreach ($n in 'Projects', 'Dive logs', 'Notes') { $k = Changed $desk0 $d $n; Check "undo: the desktop looks as before: $n" ($k -lt 40) "$k pixels differ" }
 TrayPicture $app 'tray'; StopApp $app
 
 # Folders of Windows are refused even when the list names them.

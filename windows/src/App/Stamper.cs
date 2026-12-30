@@ -94,9 +94,7 @@ sealed class Stamper
     {
         if (!i.Stamped) i = i with { Before = folders.Keep(i.Path) };
         var ico = Artist.FolderIco(p, i.Symbol); var (next, ini) = FolderStamp.Plan(i, ico); next = next with { Colours = p.Key }; save(kept = next); var time = Directory.GetLastWriteTimeUtc(i.Path); folders.Put(i.Path, next.Icon!, ico, ini);
-        // The icon is in place now. Setting it once more through Windows makes Explorer forget the desktop.ini it remembers.
-        var s = new Native.SHFOLDERCUSTOMSETTINGS { dwSize = (uint)Marshal.SizeOf<Native.SHFOLDERCUSTOMSETTINGS>(), dwMask = Native.FCSM_ICONFILE, pszIconFile = next.Icon };
-        if (Native.SHGetSetFolderCustomSettings(ref s, i.Path, Native.FCS_FORCEWRITE) is not 0 and var error) Host.Log($"{i.Path}: folder settings answered {error:x8}");
+        Flush(i.Path, next.Icon, 0);
         Directory.SetLastWriteTimeUtc(i.Path, time); return next.Written == null ? next : next with { Written = Ico.Hash(File.ReadAllBytes(Path.Combine(i.Path, "desktop.ini"))) };
     }
     Item Link(Item i, Palette p, Action<Item> save)
@@ -124,7 +122,7 @@ sealed class Stamper
     });
     void Undo(Item i)
     {
-        if (!i.IsShortcut) { folders.Undo(i); return; }
+        if (!i.IsShortcut) { folders.Undo(i); Settle(i.Path); return; }
         if (i.Before is { } b)
         {
             var now = File.ReadAllBytes(i.Path);
@@ -132,6 +130,20 @@ sealed class Stamper
             else { using var s = new Shortcut(i.Path, change: true); if (Mine(s.Icon.File)) s.Icon = (b.Icon, b.IconIndex); } // changed by its program meanwhile: only the icon goes back
         }
         Forget(i);
+    }
+    /// Explorer remembers the desktop.ini of a folder. Setting the icon that is in it once more through Windows makes it look again.
+    static void Flush(string folder, string? icon, int index)
+    {
+        var s = new Native.SHFOLDERCUSTOMSETTINGS { dwSize = (uint)Marshal.SizeOf<Native.SHFOLDERCUSTOMSETTINGS>(), dwMask = Native.FCSM_ICONFILE, pszIconFile = icon, iIconIndex = index };
+        if (Native.SHGetSetFolderCustomSettings(ref s, folder, Native.FCS_FORCEWRITE) is not 0 and var error) Host.Log($"{folder}: folder settings answered {error:x8}");
+    }
+    /// The same after an undo. Windows writes the file its own way, so the original goes back over it.
+    static void Settle(string folder)
+    {
+        var ini = Path.Combine(folder, "desktop.ini"); if (!File.Exists(ini)) return;
+        var data = File.ReadAllBytes(ini); FileAttributes a = File.GetAttributes(ini), b = File.GetAttributes(folder); DateTime t = File.GetLastWriteTimeUtc(ini), u = Directory.GetLastWriteTimeUtc(folder);
+        try { var (icon, index) = DesktopIni.At(data); Flush(folder, icon, index); }
+        finally { if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal); File.WriteAllBytes(ini, data); File.SetLastWriteTimeUtc(ini, t); File.SetAttributes(ini, a); File.SetAttributes(folder, b); Directory.SetLastWriteTimeUtc(folder, u); }
     }
     /// Deletes what Timbro kept for a shortcut.
     void Forget(Item i)

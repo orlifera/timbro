@@ -44,11 +44,13 @@ public static class DesktopIni
         return l.All(x => x.Trim() == "" || Info(x)) ? null : Bytes(l, Wide(file));
     }
     /// The icon file it names, without the number after the comma.
-    public static string? Icon(byte[]? file)
+    public static string? Icon(byte[]? file) => At(file).File;
+    /// The icon file and the number of the icon in it.
+    public static (string? File, int Index) At(byte[]? file)
     {
-        if (file == null) return null;
+        if (file == null) return default;
         var icon = Take(Lines(file)); string? Value(string key) => icon.Where(x => Key(x) == key).Select(x => x[(x.IndexOf('=') + 1)..].Trim()).FirstOrDefault();
-        if (Value("iconresource") is not { Length: > 0 } r) return Value("iconfile");
-        int k = r.LastIndexOf(','); return k > 0 ? r[..k].Trim() : r;
+        if (Value("iconresource") is not { Length: > 0 } r) return (Value("iconfile"), int.TryParse(Value("iconindex"), out int n) ? n : 0);
+        int k = r.LastIndexOf(','); return k > 0 ? (r[..k].Trim(), int.TryParse(r[(k + 1)..], out int m) ? m : 0) : (r, 0);
     }
 }

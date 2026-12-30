@@ -76,6 +76,7 @@ public class StampTests
     }
     [Fact] public void ReadingAnIni()
     {
+        Assert.Equal(("x.dll", -5), DesktopIni.At(B("[.ShellClassInfo]\nIconResource=x.dll,-5"))); Assert.Equal(("x.dll", 3), DesktopIni.At(B("[.ShellClassInfo]\nIconFile=x.dll\nIconIndex=3"))); Assert.Equal((null, 0), DesktopIni.At(null));
         Assert.Null(DesktopIni.Icon(null)); Assert.Null(DesktopIni.Icon(B("[Other]\r\nIconResource=x.ico,0"))); Assert.Equal("x.ico", DesktopIni.Icon(B("[.shellclassinfo]\nICONRESOURCE = x.ico , -5")));
         Assert.Equal("y.ico", DesktopIni.Icon(B("[.ShellClassInfo]\r\nIconResource=y.ico"))); Assert.Equal("[Other]\r\nA=1\r\n[.ShellClassInfo]\r\nIconResource=i.ico,0\r\n", Encoding.Latin1.GetString(DesktopIni.With(B("[Other]\r\nA=1\r\n\r\n"), "i.ico")));
     }
