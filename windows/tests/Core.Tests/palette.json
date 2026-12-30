@@ -1,0 +1,60 @@
+{
+  "dark" : {
+    "accent" : "#caac7f",
+    "ansi" : [
+      "#344457",
+      "#da9c96",
+      "#91bb91",
+      "#c5aa77",
+      "#90b0de",
+      "#c79ec8",
+      "#71bdc1",
+      "#acb9c9",
+      "#728295",
+      "#f5b5af",
+      "#a9d5aa",
+      "#dfc38f",
+      "#a8caf8",
+      "#e1b7e3",
+      "#8bd7da",
+      "#e4ecf6"
+    ],
+    "background" : "#0f1c2d",
+    "border" : "#344457",
+    "muted" : "#728295",
+    "onAccent" : "#0f1c2d",
+    "subtext" : "#acb9c9",
+    "surface" : "#1a283a",
+    "text" : "#e4ecf6"
+  },
+  "light" : {
+    "accent" : "#7f6438",
+    "ansi" : [
+      "#262119",
+      "#8c5550",
+      "#4a724b",
+      "#7b6230",
+      "#4a6791",
+      "#7c577e",
+      "#237377",
+      "#5b5141",
+      "#8c7e68",
+      "#77413d",
+      "#365d38",
+      "#674e1b",
+      "#37537c",
+      "#674469",
+      "#005f63",
+      "#e0ceb4"
+    ],
+    "background" : "#faf3ea",
+    "border" : "#e0ceb4",
+    "muted" : "#8c7e68",
+    "onAccent" : "#faf3ea",
+    "subtext" : "#5b5141",
+    "surface" : "#f1e8db",
+    "text" : "#262119"
+  },
+  "name" : "great-wave",
+  "version" : 1
+}

@@ -8,7 +8,7 @@
 
 **Folder and app icons in the colours of your wallpaper.**
 
-Native Swift, for macOS 26 and later on Apple silicon.
+Native Swift, for macOS 26 and later on Apple silicon. There is a [version for Windows 11](docs/windows.md) too, in beta.
 
 <img src="docs/images/app-great-wave.webp" width="720" alt="The window with folders and apps in the colours of The Great Wave">
 
@@ -34,6 +34,8 @@ Native Swift, for macOS 26 and later on Apple silicon.
 
     brew install xcodegen
     ./scripts/install.sh         # build, sign with your own certificate if you have one, install
+
+For Windows, see [Timbro for Windows](docs/windows.md).
 
 ## Privacy
 
