@@ -134,7 +134,7 @@ sealed class Stamper
         }
         Forget(i);
     }
-    /// Explorer remembers the desktop.ini of a folder. Setting the icon that is in it once more through Windows makes it look again.
+    /// Explorer remembers the desktop.ini of a folder. Setting the icon through Windows makes it look again.
     static void Flush(string folder, string? icon, int index)
     {
         var s = new Native.SHFOLDERCUSTOMSETTINGS { dwSize = (uint)Marshal.SizeOf<Native.SHFOLDERCUSTOMSETTINGS>(), dwMask = Native.FCSM_ICONFILE, pszIconFile = icon, iIconIndex = index };
@@ -173,5 +173,5 @@ sealed class Stamper
     /// Whatever shows that icon looks again. Only for icons of one thing: the usual folder is on show in too many places.
     static void Replace((string File, int Index, int Image) worn) { if (worn.File != "" && !worn.File.EndsWith(@"\imageres.dll", StringComparison.OrdinalIgnoreCase)) Native.SHUpdateImage(worn.File, worn.Index, 0, worn.Image); }
     /// Explorer and the desktop show the change at once.
-    public static void Tell(string path) => Native.SHChangeNotify(Native.SHCNE_UPDATEITEM, Native.SHCNF_PATH | Native.SHCNF_FLUSHNOWAIT, path, 0);
+    static void Tell(string path) => Native.SHChangeNotify(Native.SHCNE_UPDATEITEM, Native.SHCNF_PATH | Native.SHCNF_FLUSHNOWAIT, path, 0);
 }

@@ -28,7 +28,6 @@ sealed class Engine
     {
         Store = new(Host.DataFolder) { Problem = m => { failed = true; Host.Log("could not save: " + m); } };
         // TIMBRO_ONLY=folder;folder says where a copy with test settings may change icons. Otherwise only in its own data folder.
-        later.Tick += (_, _) => { later.Stop(); foreach (var p in again) Stamper.Tell(p); again.Clear(); };
         stamper = new(Host.DataFolder, Host.CustomData == null ? null : (Host.Env("ONLY") ?? Host.DataFolder).Split(';'));
     }
     public void Start()
@@ -129,18 +128,15 @@ sealed class Engine
 
     void Change(IEnumerable<Item> items, Func<Item, Item> work, bool quiet = false)
     {
-        Notice = null; items = items.ToList();
-        foreach (var i in items)
+        Notice = null;
+        foreach (var i in items.ToList())
         {
             try { Save(work(i)); Problems.Remove(i.Path); }
             catch (Problem e) { Problems[i.Path] = e.Message; }
             catch (IOException e) { Problems[i.Path] = "Timbro could not save its list: " + e.Message; }
         }
         if (!quiet) Changed?.Invoke();
-        // Explorer sees the files change and looks before the last one is written. Then it doesn't listen for a moment.
-        again.UnionWith(items.Select(i => i.Path)); later.Stop(); later.Start();
     }
-    readonly HashSet<string> again = new(StringComparer.OrdinalIgnoreCase); readonly System.Windows.Threading.DispatcherTimer later = new() { Interval = TimeSpan.FromSeconds(1.5) };
     /// Invented things, for the pictures.
     public void Sample(bool empty, bool problem)
     {

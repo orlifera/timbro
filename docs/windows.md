@@ -4,7 +4,7 @@ The Windows version, in beta. It needs Windows 11.
 
 **What has been tested:** GitHub's Windows machine (Windows Server 2025, one display at 100%) builds it on every change. There, a folder is dragged from the desktop onto the window. Two folders and two shortcuts are stamped, get new colours from Tavolozza's file, and are restored. Each time the test asks Windows for the icon and looks at the desktop. After the undo, the `desktop.ini`, the shortcuts, their dates and marks and the icons are the same as before, byte for byte. A new wallpaper changes the colours, and a folder of Windows is refused.
 
-**What hasn't:** nobody has used it on a real PC. Windows 11 itself, scaling above 100%, several displays, OneDrive folders, network drives, USB sticks and the Arm build are untested. So are Windows' own folders with a special icon, such as Downloads: File Explorer may keep its own icon for them in the list at the left.
+**What hasn't:** nobody has used it on a real PC. Windows 11 itself, scaling above 100%, several displays, OneDrive folders, network drives, USB sticks and the Arm build are untested. The test sees the icon of a Start menu shortcut through Windows, but doesn't open the Start menu. The windows for choosing files, the menus and *Open when I sign in* are untested too. So are Windows' own folders with a special icon, such as Downloads: File Explorer may keep its own icon for them in the list at the left.
 
 ## Install
 
@@ -23,6 +23,10 @@ To remove it, click **Restore all** first. Then switch off *Open when I sign in*
 | Always dark | Light or dark, as Windows is set. Both come from the same theme |
 | SF Symbols | 22 symbols from Windows' own symbol font, and two drawn for Timbro. The hammer is a wrench |
 | Open at login | Open when I sign in |
+
+If *Open when I sign in* is on, opening `Timbro.exe` shows only the icon next to the clock. Click it, or open the program once more, for the window.
+
+At 16 pixels, as in lists, the finer symbols such as the graduation cap are hard to tell apart.
 
 An icon pinned to the taskbar may stay the old one, because Windows keeps a shortcut of its own there. Shortcuts to web pages and Steam games (`.url`) are not supported.
 
@@ -57,4 +61,4 @@ Needs the .NET 10 SDK, on Windows, macOS or Linux.
 
 `TIMBRO_DATA=C:\some\folder` runs it with other settings than your own. That copy can only change icons inside that folder, or in the ones that `TIMBRO_ONLY` names, with `;` between them.
 
-What cost time: Explorer remembers icons by file name, so every new icon gets a new name. It also remembers `desktop.ini`. Writing the file and sending `SHCNE_UPDATEITEM` was not enough, and the desktop kept the old icon now and then. Setting the icon once more with `SHGetSetFolderCustomSettings` and sending `SHUpdateImage` for the old one works. That call also puts the read-only mark in the place of a folder's system mark, so both are saved.
+What cost time: Explorer remembers icons by file name, so every new icon gets a new name. It also remembers `desktop.ini`. Writing the file and sending `SHCNE_UPDATEITEM` was not enough, and the desktop kept the old icon now and then. Setting the icon with `SHGetSetFolderCustomSettings` as well, and sending `SHUpdateImage` for the old one, works on the test machine. The undo needs the same call first, while Timbro's icon is still there, and then the original file goes over it. That call also puts the read-only mark in the place of a folder's system mark, so both are saved.

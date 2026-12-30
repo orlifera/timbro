@@ -28,6 +28,7 @@ static class Artist
     static readonly Dictionary<string, string> lines = new()
     {
         ["water"] = "M4,26 C14,12 24,12 34,26 S54,40 64,26 S84,12 96,26 M4,50 C14,36 24,36 34,50 S54,64 64,50 S84,36 96,50 M4,74 C14,60 24,60 34,74 S54,88 64,74 S84,60 96,74",
+        ["water small"] = "M4,36 C18,14 32,14 50,34 S82,54 96,32 M4,74 C18,52 32,52 50,72 S82,92 96,70",
         ["leaf"] = "M8,12 C44,14 90,18 88,56 C86,88 46,88 26,68 C12,54 12,34 8,12 Z M36,40 C56,50 76,68 94,92",
         ["stamp"] = "M38,58 C44,46 42,40 38,32 C32,14 44,6 50,6 C56,6 68,14 62,32 C58,40 56,46 62,58 M22,58 H78 V74 H22 Z M16,92 H84",
     };
@@ -71,7 +72,8 @@ static class Artist
             }
             if (symbol != null)
             {
-                var shape = Symbol(symbol); var b = shape.Bounds; double share = px <= 24 ? 0.78 : px <= 64 ? 0.70 : 0.62, box = (bottom - front) * share, z = box / 100;
+                var shape = Symbol(px <= 24 && symbol == "water" ? "water small" : symbol); // three waves run together there
+                var b = shape.Bounds; double share = px <= 24 ? 0.78 : px <= 64 ? 0.70 : 0.62, box = (bottom - front) * share, z = box / 100;
                 double x = face.X + face.Width / 2 - b.Width * z / 2, y = face.Y + face.Height / 2 - b.Height * z / 2;
                 if (px <= 64) { x = Math.Round(x); y = Math.Round(y); }
                 c.PushTransform(new MatrixTransform(z, 0, 0, z, x, y));

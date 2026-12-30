@@ -74,6 +74,18 @@ function Changed($a, $b, $name) {
   $r = OnDesktop $name; $n = 0
   for ($x = $r[0]; $x -lt $r[2]; $x++) { for ($y = $r[1]; $y -lt $r[1] + 52; $y++) { $c = $b.GetPixel($x, $y); if (-not (Near $a.GetPixel($x, $y) ($c.R, $c.G, $c.B) 12)) { $n++ } } }; return $n
 }
+# Whether an icon of a program has kept its shape and has the colours of the theme: how many of 100 full pixels are right.
+# The colours for each 15th brightness were printed by the Mac app's code, for the palette with the golden accent.
+$ramp = (15, 28, 45), (32, 42, 54), (50, 56, 63), (69, 71, 72), (88, 86, 81), (108, 101, 90), (129, 117, 99), (150, 133, 107), (172, 149, 116), (194, 166, 124), (204, 177, 137), (208, 186, 153), (211, 194, 169), (215, 203, 184), (218, 211, 199), (222, 219, 215), (225, 228, 230), (228, 236, 246)
+function Tinted($old, $new) {
+  $all = 0; $good = 0
+  foreach ($x in 0..47) { foreach ($y in 0..47) {
+    $o = $old.GetPixel($x, $y); $n = $new.GetPixel($x, $y); if ([math]::Abs($o.A - $n.A) -gt 6) { return 0 }; if ($o.A -lt 250) { continue }
+    $v = (0.299 * $o.R + 0.587 * $o.G + 0.114 * $o.B) / 15; $i = [math]::Min(16, [math]::Floor($v)); $k = $v - $i; $want = 0..2 | ForEach-Object { $ramp[$i][$_] + ($ramp[$i + 1][$_] - $ramp[$i][$_]) * $k }
+    $all++; if (Near $n $want 8) { $good++ }
+  } }
+  if ($all -lt 200) { return 0 }; return [int](100 * $good / $all)
+}
 # Everything that must come back.
 function Look($folder) { $i = "$folder\desktop.ini"; $f = Get-Item $folder -Force; $o = @("$($f.Attributes)", "$($f.LastWriteTimeUtc.Ticks)"); if (Test-Path $i) { $g = Get-Item $i -Force; $o += "$($g.Attributes)", "$($g.LastWriteTimeUtc.Ticks)", (Get-FileHash $i).Hash }; $o += (Get-ChildItem $folder -Force).Name; return $o -join ' | ' }
 function LookLink($f) { $g = Get-Item $f -Force; "$($g.Attributes) | $($g.LastWriteTimeUtc.Ticks) | $((Get-FileHash $f).Hash)" }
@@ -121,14 +133,17 @@ Press $app 'Stamp all'; Start-Sleep 2; Picture 'window-stamped' | Out-Null
 "  desktop.ini of the plain folder: $((Get-Content "$plain\desktop.ini" -Force) -join ' / '), folder $((Get-Item $plain -Force).Attributes)"
 $b = ShellIcon $plain 'shell-plain-stamped'; Check 'Windows shows the new icon of a plain folder' (Near (Front48 $b) $gold48 10) (Front48 $b)
 $b = ShellIcon $own 'shell-own-stamped'; Check 'and of a folder that had its own' (Near (Front48 $b) $gold48 10) (Front48 $b)
-$b = ShellIcon $link 'shell-link-stamped'; Check 'the shortcut on the desktop has a new icon' (-not (Same $b $l0) -and (IconOf $link) -match 'timbro-[0-9a-f]{12}\.ico,0$') (IconOf $link)
-$b = ShellIcon $start 'shell-start-stamped'; Check 'the one in the Start menu too, and it opens the same' (-not (Same $b $s0) -and (IconOf $start) -match 'timbro-[0-9a-f]{12}\.ico,0$' -and $w.CreateShortcut($start).Arguments -eq '/a b') (IconOf $start)
+$b = ShellIcon $link 'shell-link-stamped'; $k = Tinted $l0 $b; Check "the shortcut on the desktop has its icon in the new colours: $k%" ($k -ge 95 -and -not (Same $b $l0) -and (IconOf $link) -match 'timbro-[0-9a-f]{12}\.ico,0$') (IconOf $link)
+$b = ShellIcon $start 'shell-start-stamped'; $k = Tinted $s0 $b; Check "the one in the Start menu too, and it opens the same: $k%" ($k -ge 95 -and -not (Same $b $s0) -and (IconOf $start) -match 'timbro-[0-9a-f]{12}\.ico,0$' -and $w.CreateShortcut($start).Arguments -eq '/a b') (IconOf $start)
 $ini = Get-Content "$own\desktop.ini" -Force -Raw; Check 'the rest of its desktop.ini stays' ($ini -match 'InfoTip=Every dive' -and $ini -match '\[ViewState\]' -and $ini -notmatch 'shell32')
 Check 'desktop.ini and the icon are hidden' (@(Get-ChildItem $plain).Count -eq 1 -and @(Get-ChildItem $plain -Force).Count -eq 3)
-[Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-stamped'; $k = Changed $desk0 $d 'Notes'; Check 'the desktop shows it: Notes' ($k -gt 500) "$k pixels differ"
+[Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-stamped'; $k = Changed $desk0 $d 'Notes'; Check 'the desktop shows it: Notes' ($k -gt 1000 -and $k -lt 2300) "$k pixels differ"
 foreach ($n in 'Projects', 'Dive logs') { $k = Count $d $n $gold48; $k0 = Count $desk0 $n $gold48; Check "the desktop shows it: $n" ($k -gt 250 -and $k -lt 1800 -and $k0 -lt 100) "$k pixels, before $k0" }
 
-[Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 1; Press $app 'Keep up with the colours'; Check 'the switch is saved' ((State).keepUp -eq $true)
+[Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 1; $old = (Get-ChildItem "$plain\timbro-*.ico" -Force).Name; Press $app 'Music'; $new = @(Get-ChildItem "$plain\timbro-*.ico" -Force).Name
+$b = ShellIcon $plain 'shell-plain-music'; $d = New-Object System.Drawing.Bitmap "$Out/shell-plain-stamped.png"
+Check 'another symbol, one click, and the folder has it' (@((State).items.Where({ $_.path -eq $plain }))[0].symbol -eq 'music' -and @($new).Count -eq 1 -and $new -ne $old -and (Near (Front48 $b) $gold48 10) -and -not (Same $b $d)) "$old, $new"
+Press $app 'Keep up with the colours'; Check 'the switch is saved' ((State).keepUp -eq $true)
 Copy-Item $blue "$live.new"; Move-Item "$live.new" $live -Force; [More]::Post('app.tavolozza.palette'); Start-Sleep 4
 $b = ShellIcon $plain 'shell-plain-blue'; Check 'new colours from Tavolozza reach the folder' (Near (Front48 $b) $blue48 10) (Front48 $b)
 Check 'one icon file, not two' (@(Get-ChildItem "$plain\timbro-*.ico" -Force).Count -eq 1); Picture 'window-blue' | Out-Null
