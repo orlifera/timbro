@@ -72,6 +72,7 @@ function Look($folder) { $i = "$folder\desktop.ini"; $f = Get-Item $folder -Forc
 function LookLink($f) { $g = Get-Item $f -Force; "$($g.Attributes) | $($g.LastWriteTimeUtc.Ticks) | $((Get-FileHash $f).Hash)" }
 function IconOf($f) { (New-Object -ComObject WScript.Shell).CreateShortcut($f).IconLocation }
 
+. "$PSScriptRoot/probe.ps1"; exit 1
 $gold = "$Root/windows/tests/Core.Tests/palette.json"; $blue = "$Out/blue.json"; (Get-Content $gold -Raw).Replace('#caac7f', '#7fb0ca') | Set-Content $blue
 Snapshot 'window-light' '{}' @{ TIMBRO_LOOK = 'light'; TIMBRO_TAVOLOZZA = $gold }
 Snapshot 'window-dark' '{}' @{ TIMBRO_LOOK = 'dark'; TIMBRO_TAVOLOZZA = $gold }
@@ -120,13 +121,6 @@ Check 'desktop.ini and the icon are hidden' (@(Get-ChildItem $plain).Count -eq 1
 [Win]::ShowWindow($h, 6) | Out-Null; Start-Sleep 3; $d = Picture 'desktop-stamped'
 foreach ($n in 'Projects', 'Dive logs') { $k = Count $d $n $gold48; $k0 = Count $desk0 $n $gold48; Check "the desktop shows it: $n" ($k -gt 250 -and $k -lt 1800 -and $k0 -lt 100) "$k pixels, before $k0" }
 
-# TEMPORARY
-if ((Count $d 'Dive logs' $gold48) -lt 250) {
-  Add-Type 'using System; using System.Runtime.InteropServices; public static class Dg { [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string p, IntPtr n); }'
-  [Dg]::SHChangeNotify(0x2000, 0x3005, $own, 0); Start-Sleep 4; $q = Picture 'diag-1'; "  diag item: $(Count $q 'Dive logs' $gold48)"
-  $o = (Get-Item $own -Force).LastWriteTimeUtc; (Get-Item $own -Force).LastWriteTimeUtc = [DateTime]::UtcNow; [Dg]::SHChangeNotify(0x2000, 0x3005, $own, 0); Start-Sleep 4; $q = Picture 'diag-2'; "  diag new time: $(Count $q 'Dive logs' $gold48)"; (Get-Item $own -Force).LastWriteTimeUtc = $o
-  [Dg]::SHChangeNotify(0x1000, 0x3005, $desk, 0); Start-Sleep 4; $q = Picture 'diag-3'; "  diag desktop: $(Count $q 'Dive logs' $gold48)"
-}
 [Win]::ShowWindow($h, 9) | Out-Null; Start-Sleep 1; Press $app 'Keep up with the colours'; Check 'the switch is saved' ((State).keepUp -eq $true)
 Copy-Item $blue "$live.new"; Move-Item "$live.new" $live -Force; [More]::Post('app.tavolozza.palette'); Start-Sleep 4
 $b = ShellIcon $plain 'shell-plain-blue'; Check 'new colours from Tavolozza reach the folder' (Near (Front48 $b) $blue48 10) (Front48 $b)
