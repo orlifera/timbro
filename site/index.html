@@ -46,6 +46,8 @@
   footer { border-top: 1px solid var(--line); padding-block: 28px 40px; font-size: 16px; } footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   @media (max-width: 800px) { .card, .two, .three { grid-template-columns: minmax(0, 1fr); } .icons { grid-template-columns: repeat(4, 1fr); gap: 12px 4px; } .icons img { width: 72px; height: 72px; } .icons figcaption { font-size: 11px; padding-inline: 6px; } .desk { min-height: 0; padding-top: 24px; } .sec { padding-block: 64px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.badges a { display: block; line-height: 0; }
 </style>
 </head>
 <body>
@@ -57,7 +59,7 @@
     <h1>Icons that match your wallpaper</h1>
     <div><p>Timbro gives your folders and apps new icons in the colours of your desktop, and puts the old ones back whenever you like.</p>
       <div class="picks" role="group" aria-label="Try another wallpaper"><button type="button" data-pick="great-wave" aria-pressed="true" aria-label="The Great Wave"><img src="great-wave-small.webp" alt="" width="92" height="56"></button><button type="button" data-pick="red-fuji" aria-pressed="false" aria-label="Red Fuji"><img src="red-fuji-small.webp" alt="" width="92" height="56"></button><button type="button" data-pick="horatii" aria-pressed="false" aria-label="Oath of the Horatii"><img src="horatii-small.webp" alt="" width="92" height="56"></button></div>
-      <a class="get" href="#install">Get Timbro</a></div>
+      <a class="get" href="#install">Get Timbro</a><p class="badges"><a href="https://github.com/orlifera/timbro/actions/workflows/tests.yml"><img src="badges/tests.svg" alt="Tests, latest result" height="24"></a><a href="https://github.com/orlifera/timbro#tests" title="The share of the app’s logic that the tests run. Windows and calls to macOS aren’t counted."><img src="badges/coverage.svg" alt="Test coverage of the app’s logic" height="24"></a><a href="https://github.com/orlifera/timbro/releases/latest"><img src="badges/version.svg" alt="Latest version" height="24"></a></p></div>
   </div>
 </section>
 

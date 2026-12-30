@@ -38,4 +38,18 @@ final class CoreTests: XCTestCase {
         Store(folder: dir).update { $0.items = [self.folder] }; XCTAssertEqual(Store(folder: dir).state.items, [folder])
         try Data("{}".utf8).write(to: dir.appendingPathComponent("state.json")); XCTAssertEqual(Store(folder: dir).state, AppState())
     }
+    func testColoursOfAPicture() throws {
+        let c = Artist.canvas(100) { NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1).setFill(); $0.fill(CGRect(x: 0, y: 0, width: 100, height: 100)); NSColor(srgbRed: 1, green: 1, blue: 0, alpha: 1).setFill(); $0.fill(CGRect(x: 0, y: 0, width: 25, height: 100)) }
+        let file = dir.appendingPathComponent("two.png"); try XCTUnwrap(NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])).write(to: file)
+        let s = try Extractor.swatches(of: file); XCTAssertEqual(s, try Extractor.swatches(of: file), "a picture always gives the same colours")
+        XCTAssertEqual(s.map(\.weight).reduce(0, +), 1, accuracy: 0.001); XCTAssertEqual(s[0].weight, 0.75, accuracy: 0.03)
+        XCTAssertLessThan(s[0].color.distance(Lab(Ink(0x0000ff))), 0.002); XCTAssertLessThan(try XCTUnwrap(s.map { $0.color.distance(Lab(Ink(0xffff00))) }.min()), 0.002)
+        XCTAssertEqual(Extractor.swatches(of: [Ink]()), []); XCTAssertEqual(Extractor.swatches(of: [Ink](repeating: Ink(0x336699), count: 50)).count, 1)
+        try Data("no".utf8).write(to: file); XCTAssertThrowsError(try Extractor.swatches(of: file)) { XCTAssertTrue($0.localizedDescription.contains("two.png")) }
+    }
+    func testColoursInJSON() throws {
+        XCTAssertEqual(try JSONDecoder().decode([Ink].self, from: Data(##"["#1b2748"]"##.utf8)), [Ink(0x1b2748)]); XCTAssertEqual(String(data: try JSONEncoder().encode([Ink(0x00000f)]), encoding: .utf8), ##"["#00000f"]"##)
+        for bad in ["1b2748", "#12", "#gggggg"] { XCTAssertThrowsError(try JSONDecoder().decode([Ink].self, from: Data("[\"\(bad)\"]".utf8)), bad) }
+        XCTAssertEqual(Ink(0).contrast(Ink(0xffffff)), 21, accuracy: 0.01)
+    }
 }
