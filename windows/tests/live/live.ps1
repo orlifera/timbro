@@ -12,6 +12,30 @@ public static class More {
     foreach (var c in new[] { "Progman", "WorkerW" }) for (IntPtr w = IntPtr.Zero; (w = FindWindowEx(IntPtr.Zero, w, c, null)) != IntPtr.Zero; ) { var v = FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null); if (v != IntPtr.Zero) return FindWindowEx(v, IntPtr.Zero, "SysListView32", null); }
     return IntPtr.Zero;
   }
+  [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, int[] p);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool i, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll")] static extern IntPtr VirtualAllocEx(IntPtr p, IntPtr at, IntPtr size, uint t, uint pr);
+  [DllImport("kernel32.dll")] static extern bool VirtualFreeEx(IntPtr p, IntPtr at, IntPtr size, uint t);
+  [DllImport("kernel32.dll")] static extern bool WriteProcessMemory(IntPtr p, IntPtr at, byte[] b, IntPtr n, IntPtr done);
+  [DllImport("kernel32.dll")] static extern bool ReadProcessMemory(IntPtr p, IntPtr at, byte[] b, IntPtr n, IntPtr done);
+  /// Asks the list for the name and place of each icon. The answers go through memory of Explorer.
+  public static int[] OnDesktop(string name) {
+    var h = DesktopList(); uint pid; GetWindowThreadProcessId(h, out pid); var p = OpenProcess(0x38, false, pid); var at = VirtualAllocEx(p, IntPtr.Zero, (IntPtr)4096, 0x3000, 4);
+    try {
+      int n = (int)SendMessage(h, 0x1004, IntPtr.Zero, IntPtr.Zero);
+      for (int i = 0; i < n; i++) {
+        var item = new byte[88]; BitConverter.GetBytes(1).CopyTo(item, 0); BitConverter.GetBytes(i).CopyTo(item, 4); BitConverter.GetBytes((long)at + 512).CopyTo(item, 24); BitConverter.GetBytes(260).CopyTo(item, 32);
+        WriteProcessMemory(p, at, item, (IntPtr)item.Length, IntPtr.Zero); int length = (int)SendMessage(h, 0x1073, (IntPtr)i, at); var text = new byte[520]; ReadProcessMemory(p, at + 512, text, (IntPtr)520, IntPtr.Zero);
+        if (System.Text.Encoding.Unicode.GetString(text, 0, Math.Min(length, 259) * 2) != name) continue;
+        var r = new byte[16]; WriteProcessMemory(p, at, r, (IntPtr)16, IntPtr.Zero); SendMessage(h, 0x100E, (IntPtr)i, at); ReadProcessMemory(p, at, r, (IntPtr)16, IntPtr.Zero);
+        var o = new int[2]; ClientToScreen(h, o); var a = new int[4]; for (int k = 0; k < 4; k++) a[k] = BitConverter.ToInt32(r, 4 * k) + o[k % 2]; return a;
+      }
+      return null;
+    } finally { VirtualFreeEx(p, at, IntPtr.Zero, 0x8000); CloseHandle(p); }
+  }
   public static void Post(string m) { PostMessage((IntPtr)0xffff, RegisterWindowMessage(m), IntPtr.Zero, IntPtr.Zero); }
   public static void Wallpaper(string f) { SystemParametersInfo(0x14, 0, f, 3); }
 }
@@ -22,9 +46,11 @@ function Middle($e) { $r = $e.Current.BoundingRectangle; [int]($r.X + $r.Width /
 function WindowOf($p) { [Win]::Of($p.Id) | Where-Object { [Win]::Title($_) -eq 'Timbro' } | Select-Object -First 1 }
 # Clicks a control of the app with the mouse.
 function Press($p, $name) { $e = Named ($A::FromHandle((WindowOf $p))) $name; if (-not $e) { throw "There is no '$name'" }; $x, $y = Middle $e; [Win]::Click($x, $y); Start-Sleep 2 }
+# Left, top, right and bottom of an icon on the desktop.
 function OnDesktop($name) {
-  $e = Named ($A::FromHandle([More]::DesktopList())) $name; if (-not $e) { throw "There is no '$name' on the desktop" }; return $e
+  $r = [More]::OnDesktop($name); if (-not $r) { throw "There is no '$name' on the desktop" }; return $r
 }
+function IconAt($name) { $r = OnDesktop $name; [int](($r[0] + $r[2]) / 2), ($r[1] + 24) }
 function Drag($from, $to) {
   [Win]::SetCursorPos($from[0], $from[1]) | Out-Null; Start-Sleep -Milliseconds 200; [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
   foreach ($k in 1..25) { [Win]::SetCursorPos([int]($from[0] + ($to[0] - $from[0]) * $k / 25), [int]($from[1] + ($to[1] - $from[1]) * $k / 25)) | Out-Null; Start-Sleep -Milliseconds 30 }
@@ -37,15 +63,14 @@ function Same($a, $b) { foreach ($x in 0..47) { foreach ($y in 0..47) { if ($a.G
 function Front48($b) { $b.GetPixel(6, 36) }
 # How many pixels of the icon on the desktop have the colour of the front.
 function Count($picture, $name, $want) {
-  $r = (OnDesktop $name).Current.BoundingRectangle; $n = 0
-  for ($x = [int]$r.X; $x -lt $r.Right; $x++) { for ($y = [int]$r.Y; $y -lt $r.Bottom; $y++) { if (Near $picture.GetPixel($x, $y) $want 14) { $n++ } } }; return $n
+  $r = OnDesktop $name; $n = 0
+  for ($x = $r[0]; $x -lt $r[2]; $x++) { for ($y = $r[1]; $y -lt $r[3]; $y++) { if (Near $picture.GetPixel($x, $y) $want 14) { $n++ } } }; return $n
 }
 # Everything that must come back.
 function Look($folder) { $i = "$folder\desktop.ini"; $f = Get-Item $folder -Force; $o = @("$($f.Attributes)", "$($f.LastWriteTimeUtc.Ticks)"); if (Test-Path $i) { $g = Get-Item $i -Force; $o += "$($g.Attributes)", "$($g.LastWriteTimeUtc.Ticks)", (Get-FileHash $i).Hash }; $o += (Get-ChildItem $folder -Force).Name; return $o -join ' | ' }
 function LookLink($f) { $g = Get-Item $f -Force; "$($g.Attributes) | $($g.LastWriteTimeUtc.Ticks) | $((Get-FileHash $f).Hash)" }
 function IconOf($f) { (New-Object -ComObject WScript.Shell).CreateShortcut($f).IconLocation }
 
-. "$PSScriptRoot/probe.ps1"
 $gold = "$Root/windows/tests/Core.Tests/palette.json"; $blue = "$Out/blue.json"; (Get-Content $gold -Raw).Replace('#caac7f', '#7fb0ca') | Set-Content $blue
 Snapshot 'window-light' '{}' @{ TIMBRO_LOOK = 'light'; TIMBRO_TAVOLOZZA = $gold }
 Snapshot 'window-dark' '{}' @{ TIMBRO_LOOK = 'dark'; TIMBRO_TAVOLOZZA = $gold }
@@ -76,10 +101,10 @@ $seed = @{ items = @(@{ path = $own; symbol = 'water' }, @{ path = $link }, @{ p
 $app = StartApp 'stamp' $seed @{ TIMBRO_TAVOLOZZA = $live; TIMBRO_ONLY = "$desk;$menu;$env:PUBLIC"; TIMBRO_PANEL = '1'; TIMBRO_LOOK = 'dark' }
 function State { Get-Content "$($app.Data)/state.json" -Raw | ConvertFrom-Json }
 Check 'the window opens' (Until 20 { [bool](WindowOf $app) }); $h = WindowOf $app; [Win]::MoveWindow($h, 320, 20, 700, 640, $true) | Out-Null; Start-Sleep 2
-Drag (Middle (OnDesktop 'Projects')) @(500, 560)
+Drag (IconAt 'Projects') @(500, 560)
 Check 'a folder dropped on the window is added, with its symbol' (@(State).items.Where({ $_.path -eq $plain -and $_.symbol -eq 'tools' }).Count -eq 1)
 $public = Get-ChildItem "$env:PUBLIC\Desktop\*.lnk" | Select-Object -First 1
-if ($public) { Drag (Middle (OnDesktop $public.BaseName)) @(500, 560); Check 'a shortcut for everyone is left out' (@(State).items.Count -eq 4 -and [bool](Named ($A::FromHandle($h)) "$($public.BaseName) is a shortcut for everyone who uses this PC. Only an administrator can change it, so Timbro leaves it alone.")) }
+if ($public) { Drag (IconAt $public.BaseName) @(500, 560); Check 'a shortcut for everyone is left out' (@(State).items.Count -eq 4 -and [bool](Named ($A::FromHandle($h)) "$($public.BaseName) is a shortcut for everyone who uses this PC. Only an administrator can change it, so Timbro leaves it alone.")) }
 Picture 'window-preview' | Out-Null
 Check 'nothing changes before the stamp' ((Look $plain) -eq $was.plain -and (Look $own) -eq $was.own -and (LookLink $link) -eq $was.link -and (LookLink $start) -eq $was.start)
 

@@ -9,7 +9,7 @@ public static partial class Native
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct SHFILEINFO { public IntPtr hIcon; public int iIcon; public uint dwAttributes; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName; }
     public const uint SHGFI_SYSICONINDEX = 0x4000;
-    public const int SHCNE_ATTRIBUTES = 0x800, SHCNE_UPDATEDIR = 0x1000, SHCNE_UPDATEITEM = 0x2000;
+    public const int SHCNE_UPDATEITEM = 0x2000;
     public const uint SHCNF_PATH = 5, SHCNF_FLUSHNOWAIT = 0x3000;
     public const int SPI_SETDESKWALLPAPER = 0x14, DWMWA_BORDER_COLOR = 34, DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36;
 
