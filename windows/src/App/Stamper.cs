@@ -143,7 +143,16 @@ sealed class Stamper
         var ini = Path.Combine(folder, "desktop.ini"); if (!File.Exists(ini)) return;
         var data = File.ReadAllBytes(ini); FileAttributes a = File.GetAttributes(ini), b = File.GetAttributes(folder); DateTime t = File.GetLastWriteTimeUtc(ini), u = Directory.GetLastWriteTimeUtc(folder);
         try { var (icon, index) = DesktopIni.At(data); Flush(folder, icon, index); }
-        finally { if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal); File.WriteAllBytes(ini, data); File.SetLastWriteTimeUtc(ini, t); File.SetAttributes(ini, a); File.SetAttributes(folder, b); Directory.SetLastWriteTimeUtc(folder, u); }
+        finally
+        {
+            if (!File.Exists(ini) || !File.ReadAllBytes(ini).AsSpan().SequenceEqual(data))
+            {
+                // In place and never empty: Explorer may be reading, and it would remember a folder without an icon.
+                if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
+                using var f = new FileStream(ini, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read); f.Write(data); f.SetLength(data.Length); Host.Log($"{folder}: desktop.ini put back over Windows' own");
+            }
+            File.SetLastWriteTimeUtc(ini, t); File.SetAttributes(ini, a); File.SetAttributes(folder, b); Directory.SetLastWriteTimeUtc(folder, u);
+        }
     }
     /// Deletes what Timbro kept for a shortcut.
     void Forget(Item i)
