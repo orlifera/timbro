@@ -42,15 +42,10 @@ struct LCH {
     init(_ l: Double, _ c: Double, _ h: Double) { self.l = l; self.c = c; self.h = h }
     /// The nearest colour a screen can show: the hue and lightness stay, the chroma gives way.
     var ink: Ink {
-        var c = c
-        while true {
-            let v = linear(c)
-            if c <= 0 || v.allSatisfy({ $0 > -0.0005 && $0 < 1.0005 }) {
-                let b = v.map { x -> UInt32 in let x = min(1, max(0, x)); return UInt32(((x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1 / 2.4) - 0.055) * 255).rounded()) }
-                return Ink(b[0] << 16 | b[1] << 8 | b[2])
-            }
-            c = max(0, c - 0.004)
-        }
+        var c = c, v = linear(c)
+        while c > 0, !v.allSatisfy({ $0 > -0.0005 && $0 < 1.0005 }) { c = max(0, c - 0.004); v = linear(c) }
+        let b = v.map { x -> UInt32 in let x = min(1, max(0, x)); return UInt32(((x <= 0.0031308 ? x * 12.92 : 1.055 * pow(x, 1 / 2.4) - 0.055) * 255).rounded()) }
+        return Ink(b[0] << 16 | b[1] << 8 | b[2])
     }
     private func linear(_ c: Double) -> [Double] {
         let a = c * cos(h * .pi / 180), b = c * sin(h * .pi / 180)

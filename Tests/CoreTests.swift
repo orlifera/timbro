@@ -52,4 +52,44 @@ final class CoreTests: XCTestCase {
         for bad in ["1b2748", "#12", "#gggggg"] { XCTAssertThrowsError(try JSONDecoder().decode([Ink].self, from: Data("[\"\(bad)\"]".utf8)), bad) }
         XCTAssertEqual(Ink(0).contrast(Ink(0xffffff)), 21, accuracy: 0.01)
     }
+    func testAnEmptySettingsFileKeepsEveryDefault() throws { XCTAssertEqual(try JSONDecoder().decode(AppState.self, from: Data("{}".utf8)), AppState()) }
+    func testADamagedFileIsKept() throws {
+        let file = dir.appendingPathComponent("state.json"); try Data("oops".utf8).write(to: file)
+        let s = Store(folder: dir); XCTAssertEqual(s.state, AppState())
+        var told = 0; s.onChange.append { told += 1 }
+        s.update { $0.keepUp = true }; s.update { $0.keepUp = true }; XCTAssertEqual(told, 1, "the same value again is not a change")
+        XCTAssertEqual(try String(contentsOf: file.appendingPathExtension("damaged"), encoding: .utf8), "oops"); XCTAssertTrue(Store(folder: dir).state.keepUp)
+    }
+    private func plain(_ r: Double, _ g: Double, _ b: Double) throws -> Data {
+        let c = Artist.canvas(64) { NSColor(srgbRed: r, green: g, blue: b, alpha: 1).setFill(); $0.fill(CGRect(x: 0, y: 0, width: 64, height: 64)) }
+        return try XCTUnwrap(NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:]))
+    }
+    private func middle(_ i: Item) -> Ink { let c = NSBitmapImageRep(cgImage: Artist.pixels(stamper.original(i), px: 64)).colorAt(x: 32, y: 32)!.usingColorSpace(.sRGB)!; return Ink(UInt32((c.redComponent * 255).rounded()) << 16 | UInt32((c.greenComponent * 255).rounded()) << 8 | UInt32((c.blueComponent * 255).rounded())) }
+    /// A new theme is drawn on the app's own icon, never on top of the last stamp.
+    func testAStampedAppIsDrawnFromItsOwnIcon() throws {
+        for (n, listed) in [("One", "Main"), ("Two", "Main.icns")] {
+            let app = dir.appendingPathComponent(n + ".app"), inside = app.appendingPathComponent("Contents/Resources"); try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: ["CFBundleIconFile": listed, "CFBundleIdentifier": "test." + n], format: .xml, options: 0).write(to: app.appendingPathComponent("Contents/Info.plist"))
+            try plain(0, 1, 0).write(to: inside.appendingPathComponent("Main.icns"))
+            var i = Item(path: app.path, stamped: true); XCTAssertLessThan(Lab(middle(i)).distance(Lab(Ink(0x00ff00))), 0.01, listed)
+            try FileManager.default.createDirectory(at: stamper.backups, withIntermediateDirectories: true); try plain(1, 0, 0).write(to: stamper.backups.appendingPathComponent("before.png"))
+            i.backup = "before.png"; XCTAssertLessThan(Lab(middle(i)).distance(Lab(Ink(0xff0000))), 0.01, "an icon the person had chosen comes first")
+        }
+    }
+    func testErrorsSayWhatToDo() {
+        XCTAssertThrowsError(try stamper.stamp(Item(path: dir.path + "/gone"), theme)) { XCTAssertEqual($0.localizedDescription, "gone is not there any more") }
+        XCTAssertThrowsError(try stamper.stamp(Item(path: "/Applications"), theme)) { XCTAssertEqual($0.localizedDescription, "Applications is outside the test folder") }
+        XCTAssertTrue(Stamper.Problem.refused("Mail").localizedDescription.contains("App Management"))
+        XCTAssertNotEqual(Item(path: "/a/Mail.app").id, Item(path: "/b/Mail.app").id, "the same name in two places is two items")
+    }
+    func testEveryThemeCanBeRead() {
+        let samples: [[(UInt32, Double)]] = [[], [(0x000000, 1)], [(0xffffff, 1)], [(0x808080, 1)], [(0xffff00, 1)], [(0x0000ff, 1)], [(0x808080, 0.9), (0xd96b5c, 0.1)], [(0x00ff00, 0.5), (0xff00ff, 0.5)], [(0xd96b5c, 0.5), (0xd9925c, 0.5)]]
+        for c in samples { let t = Theme(name: "t", swatches: c.map { Swatch(color: Lab(Ink($0.0)), weight: $0.1) })
+            for s in [t.dark, t.light] { XCTAssertGreaterThanOrEqual(s.text.contrast(s.background), 7, "\(c)"); XCTAssertGreaterThanOrEqual(s.accent.contrast(s.background), 4.5, "\(c)"); for k in 1...6 { XCTAssertGreaterThanOrEqual(s.ansi[k].contrast(s.background), 4.5, "\(c)") } } }
+    }
+    func testAnAppThatLostItsIconFileStillHasAPicture() throws {
+        let app = dir.appendingPathComponent("Bare.app"); try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIconFile": "Gone"], format: .xml, options: 0).write(to: app.appendingPathComponent("Contents/Info.plist"))
+        let r = NSBitmapImageRep(cgImage: Artist.pixels(stamper.original(Item(path: app.path, stamped: true, backup: "gone.png")), px: 64)); XCTAssertGreaterThan(r.colorAt(x: 32, y: 32)!.alphaComponent, 0.9)
+    }
 }
