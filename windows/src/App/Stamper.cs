@@ -78,14 +78,14 @@ sealed class Stamper
         Check(item); var i = item;
         // Somebody chose another icon since: that one is the original now.
         if (i.Stamped && !Wears(i)) { Forget(i); i = i.Bare; }
-        bool first = !i.Stamped;
+        bool first = !i.Stamped; var worn = Worn(i.Path);
         try { return i.IsShortcut ? Link(i, p, save) : Dress(i, p, save); }
         catch when (first)
         {
             try { if (kept is { } k) Undo(k); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException) { Host.Log($"could not undo {i.Path}: {e.Message}"); }
             save(item.Bare); throw;
         }
-        finally { kept = null; Tell(i.Path); }
+        finally { kept = null; Tell(i.Path); Replace(worn); }
     });
     /// The item as it was saved last, for undoing a stamp that fails halfway.
     Item? kept;
@@ -93,7 +93,11 @@ sealed class Stamper
     Item Dress(Item i, Palette p, Action<Item> save)
     {
         if (!i.Stamped) i = i with { Before = folders.Keep(i.Path) };
-        var ico = Artist.FolderIco(p, i.Symbol); var (next, ini) = FolderStamp.Plan(i, ico); next = next with { Colours = p.Key }; save(kept = next); folders.Put(i.Path, next.Icon!, ico, ini); return next;
+        var ico = Artist.FolderIco(p, i.Symbol); var (next, ini) = FolderStamp.Plan(i, ico); next = next with { Colours = p.Key }; save(kept = next); var time = Directory.GetLastWriteTimeUtc(i.Path); folders.Put(i.Path, next.Icon!, ico, ini);
+        // The icon is in place now. Setting it once more through Windows makes Explorer forget the desktop.ini it remembers.
+        var s = new Native.SHFOLDERCUSTOMSETTINGS { dwSize = (uint)Marshal.SizeOf<Native.SHFOLDERCUSTOMSETTINGS>(), dwMask = Native.FCSM_ICONFILE, pszIconFile = next.Icon };
+        if (Native.SHGetSetFolderCustomSettings(ref s, i.Path, Native.FCS_FORCEWRITE) is not 0 and var error) Host.Log($"{i.Path}: folder settings answered {error:x8}");
+        Directory.SetLastWriteTimeUtc(i.Path, time); return next.Written == null ? next : next with { Written = Ico.Hash(File.ReadAllBytes(Path.Combine(i.Path, "desktop.ini"))) };
     }
     Item Link(Item i, Palette p, Action<Item> save)
     {
@@ -115,7 +119,7 @@ sealed class Stamper
 
     public Item Restore(Item item) => !item.Stamped ? item : Do(item, () =>
     {
-        Check(item); try { Undo(item); } finally { Tell(item.Path); }
+        Check(item); var worn = Worn(item.Path); try { Undo(item); } finally { Tell(item.Path); Replace(worn); }
         return item.Bare;
     });
     void Undo(Item i)
@@ -145,6 +149,14 @@ sealed class Stamper
             Host.Log($"{i.Path}: {e}"); throw new Problem($"Windows did not allow a new icon for {i.Name}. It may be read-only, in use, or belong to somebody else.");
         }
     }
+    /// The icon that Windows shows for it now: its file, its number in there, and its number in Windows' own list.
+    static (string File, int Index, int Image) Worn(string path)
+    {
+        uint size = (uint)Marshal.SizeOf<Native.SHFILEINFO>(); Native.SHFILEINFO at = new(), list = new();
+        Native.SHGetFileInfo(path, 0, ref at, size, Native.SHGFI_ICONLOCATION); Native.SHGetFileInfo(path, 0, ref list, size, Native.SHGFI_SYSICONINDEX); return (at.szDisplayName ?? "", at.iIcon, list.iIcon);
+    }
+    /// Whatever shows that icon looks again. Only for icons of one thing: the usual folder is on show in too many places.
+    static void Replace((string File, int Index, int Image) worn) { if (worn.File != "" && !worn.File.EndsWith(@"\imageres.dll", StringComparison.OrdinalIgnoreCase)) Native.SHUpdateImage(worn.File, worn.Index, 0, worn.Image); }
     /// Explorer and the desktop show the change at once.
     public static void Tell(string path) => Native.SHChangeNotify(Native.SHCNE_UPDATEITEM, Native.SHCNF_PATH | Native.SHCNF_FLUSHNOWAIT, path, 0);
 }

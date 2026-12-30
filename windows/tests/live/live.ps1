@@ -72,7 +72,6 @@ function Look($folder) { $i = "$folder\desktop.ini"; $f = Get-Item $folder -Forc
 function LookLink($f) { $g = Get-Item $f -Force; "$($g.Attributes) | $($g.LastWriteTimeUtc.Ticks) | $((Get-FileHash $f).Hash)" }
 function IconOf($f) { (New-Object -ComObject WScript.Shell).CreateShortcut($f).IconLocation }
 
-. "$PSScriptRoot/probe.ps1"; exit 1
 $gold = "$Root/windows/tests/Core.Tests/palette.json"; $blue = "$Out/blue.json"; (Get-Content $gold -Raw).Replace('#caac7f', '#7fb0ca') | Set-Content $blue
 Snapshot 'window-light' '{}' @{ TIMBRO_LOOK = 'light'; TIMBRO_TAVOLOZZA = $gold }
 Snapshot 'window-dark' '{}' @{ TIMBRO_LOOK = 'dark'; TIMBRO_TAVOLOZZA = $gold }

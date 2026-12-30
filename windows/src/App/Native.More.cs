@@ -8,7 +8,11 @@ public static partial class Native
 {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct SHFILEINFO { public IntPtr hIcon; public int iIcon; public uint dwAttributes; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szDisplayName; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string szTypeName; }
-    public const uint SHGFI_SYSICONINDEX = 0x4000;
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct SHFOLDERCUSTOMSETTINGS { public uint dwSize, dwMask; public IntPtr pvid, pszWebViewTemplate; public uint cchWebViewTemplate; public IntPtr pszWebViewTemplateVersion, pszInfoTip; public uint cchInfoTip; public IntPtr pclsid; public uint dwFlags; [MarshalAs(UnmanagedType.LPWStr)] public string? pszIconFile; public uint cchIconFile; public int iIconIndex; public IntPtr pszLogo; public uint cchLogo; }
+    public const uint FCSM_ICONFILE = 0x10, FCS_FORCEWRITE = 2, SHGFI_ICONLOCATION = 0x1000, SHGFI_SYSICONINDEX = 0x4000;
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHGetSetFolderCustomSettings(ref SHFOLDERCUSTOMSETTINGS s, string folder, uint how);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHUpdateImage(string file, int index, uint flags, int image);
     public const int SHCNE_UPDATEITEM = 0x2000;
     public const uint SHCNF_PATH = 5, SHCNF_FLUSHNOWAIT = 0x3000;
     public const int SPI_SETDESKWALLPAPER = 0x14, DWMWA_BORDER_COLOR = 34, DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36;
