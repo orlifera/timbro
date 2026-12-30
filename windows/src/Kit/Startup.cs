@@ -7,6 +7,8 @@ namespace Kit;
 public static class Startup
 {
     const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    /// Added to the command, for an app that wants to know that it was opened at sign-in. Set it before On.
+    public static string Arguments = "";
     public static bool On
     {
         get
@@ -18,7 +20,7 @@ public static class Startup
         {
             if (Host.CustomData != null) return;
             using var k = Registry.CurrentUser.CreateSubKey(Run); using var a = Registry.CurrentUser.CreateSubKey(Approved);
-            if (value) k.SetValue(Host.Name, $"\"{Environment.ProcessPath}\""); else k.DeleteValue(Host.Name, false);
+            if (value) k.SetValue(Host.Name, $"\"{Environment.ProcessPath}\" {Arguments}".TrimEnd()); else k.DeleteValue(Host.Name, false);
             a.DeleteValue(Host.Name, false);
         }
     }

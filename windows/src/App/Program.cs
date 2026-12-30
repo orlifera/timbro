@@ -23,7 +23,8 @@ static class Program
         Application.Current.ThemeMode = Theme.Dark ? ThemeMode.Dark : ThemeMode.Light; window = new(engine); engine.Start();
         _ = new Tray("\uEB95", "Timbro", window.Show, Menu);
         // Somebody who opens Timbro wants to see it. When Windows opens it at sign-in, it stays quiet.
-        if (!Startup.On || Host.Env("PANEL") != null) window.Show();
+        Startup.Arguments = "--signin"; // then only the icon next to the clock
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "--signin") < 0) window.Show();
     }
     static Forms.ContextMenuStrip Menu()
     {

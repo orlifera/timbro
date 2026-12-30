@@ -24,7 +24,6 @@ To remove it, click **Restore all** first. Then switch off *Open when I sign in*
 | SF Symbols | 22 symbols from Windows' own symbol font, and two drawn for Timbro. The hammer is a wrench |
 | Open at login | Open when I sign in |
 
-If *Open when I sign in* is on, opening `Timbro.exe` shows only the icon next to the clock. Click it, or open the program once more, for the window.
 
 At 16 pixels, as in lists, the finer symbols such as the graduation cap are hard to tell apart.
 
