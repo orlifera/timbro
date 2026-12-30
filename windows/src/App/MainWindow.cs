@@ -28,7 +28,7 @@ sealed class MainWindow
     {
         if (window == null)
         {
-            window = new Window { Title = "Timbro", Width = 896, Height = 640, MinWidth = 640, MinHeight = 560, WindowStartupLocation = WindowStartupLocation.CenterScreen, AllowDrop = true, ThemeMode = ThemeMode.None, UseLayoutRounding = true };
+            window = new Window { Title = "Timbro", Width = 896, Height = 640, MinWidth = 640, MinHeight = 560, WindowStartupLocation = WindowStartupLocation.CenterScreen, AllowDrop = true, UseLayoutRounding = true };
             using (var s = typeof(MainWindow).Assembly.GetManifestResourceStream("app.ico")!) window.Icon = BitmapFrame.Create(s, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
             window.SourceInitialized += (_, _) => Dress();
             window.Closing += (_, e) => { if (Application.Current.Dispatcher.HasShutdownStarted) return; e.Cancel = true; window.Hide(); }; // Timbro stays next to the clock
@@ -44,6 +44,7 @@ sealed class MainWindow
     {
         var h = new WindowInteropHelper(window!).Handle; if (h == 0) return;
         static int Ref(Ink i) => i.R | i.G << 8 | i.B << 16;
+        Application.Current.ThemeMode = Theme.Dark ? ThemeMode.Dark : ThemeMode.Light;
         int dark = Theme.Dark ? 1 : 0, back = Ref(S.Background), text = Ref(S.Text), edge = Ref(S.Border);
         Native.DwmSetWindowAttribute(h, Native.DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, 4); Native.DwmSetWindowAttribute(h, Native.DWMWA_CAPTION_COLOR, ref back, 4);
         Native.DwmSetWindowAttribute(h, Native.DWMWA_TEXT_COLOR, ref text, 4); Native.DwmSetWindowAttribute(h, Native.DWMWA_BORDER_COLOR, ref edge, 4);
@@ -72,7 +73,8 @@ sealed class MainWindow
         void Tone(Ink i, params string[] names) { foreach (var n in names) all.Resources[n] = i.Brush(); }
         void Veil(Ink i, double a, params string[] names) { foreach (var n in names) all.Resources[n] = i.Brush(a); }
         Tone(s.Text, "TextFillColorPrimaryBrush", "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed", "CheckBoxForeground", "CheckBoxForegroundUnchecked", "CheckBoxForegroundChecked"); Tone(s.Subtext, "TextFillColorSecondaryBrush", "ControlStrongStrokeColorDefaultBrush");
-        Tone(s.Accent, "AccentFillColorDefaultBrush", "AccentButtonBackground", "SystemAccentColorPrimaryBrush"); Veil(s.Accent, 0.9, "AccentFillColorSecondaryBrush"); Veil(s.Accent, 0.8, "AccentFillColorTertiaryBrush"); Tone(s.OnAccent, "TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSecondaryBrush");
+        Tone(s.Accent, "AccentFillColorDefaultBrush", "AccentButtonBackground", "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundStrokeChecked"); Veil(s.Accent, 0.9, "AccentFillColorSecondaryBrush", "AccentButtonBackgroundPointerOver", "CheckBoxCheckBackgroundFillCheckedPointerOver", "CheckBoxCheckBackgroundStrokeCheckedPointerOver"); Veil(s.Accent, 0.8, "AccentFillColorTertiaryBrush", "AccentButtonBackgroundPressed", "CheckBoxCheckBackgroundFillCheckedPressed", "CheckBoxCheckBackgroundStrokeCheckedPressed");
+        Tone(s.OnAccent, "TextOnAccentFillColorPrimaryBrush", "TextOnAccentFillColorSecondaryBrush", "AccentButtonForeground", "AccentButtonForegroundPointerOver", "AccentButtonForegroundPressed", "CheckBoxCheckGlyphForeground", "CheckBoxCheckGlyphForegroundChecked", "CheckBoxCheckGlyphForegroundCheckedPointerOver", "CheckBoxCheckGlyphForegroundCheckedPressed");
         Veil(s.Text, 0.10, "ControlFillColorDefaultBrush"); Veil(s.Text, 0.16, "ControlFillColorSecondaryBrush"); Veil(s.Text, 0.06, "ControlFillColorTertiaryBrush", "ControlAltFillColorSecondaryBrush");
         TextElement(all, s);
         var left = new DockPanel();
@@ -122,7 +124,7 @@ sealed class MainWindow
         bottom.Margin = new(0, 16, 0, 0); DockPanel.SetDock(bottom, Dock.Bottom); var d = new DockPanel(); d.Children.Add(bottom); if (item == null) { d.LastChildFill = false; return d; }
 
         var name = Text(item.Name, 22, s.Text, bold: true); name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; name.ToolTip = item.Name;
-        var path = Text(System.IO.Path.GetDirectoryName(item.Path) ?? "", 12, s.Subtext); path.TextWrapping = TextWrapping.NoWrap; path.TextTrimming = TextTrimming.CharacterEllipsis; path.ToolTip = item.Path;
+        var path = Text(item.IsShortcut && item.Path.Contains(@"\Start Menu\", StringComparison.OrdinalIgnoreCase) ? "In the Start menu" : System.IO.Path.GetDirectoryName(item.Path) ?? "", 12, s.Subtext); path.TextWrapping = TextWrapping.NoWrap; path.TextTrimming = TextTrimming.CharacterEllipsis; path.ToolTip = item.Path;
         var top = Ui.Column(16, Ui.Column(2, name, path), item.IsShortcut ? Text("The program’s own icon in the colours of the theme. If it is pinned to the taskbar, the old icon may stay there.", 13, s.Subtext) : Picker(s, item));
         void Then(FrameworkElement e, double gap) { e.Margin = new(0, gap, 0, 0); top.Children.Add(e); }
         if (engine.Problems.TryGetValue(item.Path, out var p)) Then(Text(p, 13, s.Ansi[1]), 14);
@@ -137,7 +139,7 @@ sealed class MainWindow
         foreach (var (id, label) in Symbols.All)
         {
             bool on = item.Symbol == id; var shape = new Path { Data = Artist.Symbol(id), Fill = (on ? s.OnAccent : s.Text).Brush(), Stretch = Stretch.Uniform, Width = 17, Height = 17 };
-            var b = Flat(shape, on ? s.Accent : s.Background, s, 6, () => engine.SetSymbol(item, on ? null : id)); b.Height = 36; b.Margin = new(2); b.Uid = "symbol " + id; b.ToolTip = label; AutomationProperties.SetName(b, on ? label + ", chosen" : label); g.Children.Add(b);
+            var b = Flat(shape, on ? s.Accent : s.Background, s, 6, () => engine.SetSymbol(item, on ? null : id)); b.HorizontalAlignment = HorizontalAlignment.Stretch; b.Height = 36; b.Margin = new(2); b.Uid = "symbol " + id; b.ToolTip = label; AutomationProperties.SetName(b, on ? label + ", chosen" : label); g.Children.Add(b);
         }
         return g;
     }

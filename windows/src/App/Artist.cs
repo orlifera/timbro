@@ -71,12 +71,12 @@ static class Artist
             }
             if (symbol != null)
             {
-                var shape = Symbol(symbol); var b = shape.Bounds; double share = px <= 24 ? 0.86 : px <= 48 ? 0.72 : 0.62, box = (bottom - front) * share, z = box / 100;
+                var shape = Symbol(symbol); var b = shape.Bounds; double share = px <= 24 ? 0.78 : px <= 64 ? 0.70 : 0.62, box = (bottom - front) * share, z = box / 100;
                 double x = face.X + face.Width / 2 - b.Width * z / 2, y = face.Y + face.Height / 2 - b.Height * z / 2;
                 if (px <= 64) { x = Math.Round(x); y = Math.Round(y); }
                 c.PushTransform(new MatrixTransform(z, 0, 0, z, x, y));
                 // The lines of the symbols are thin, about 6 of 100. Small ones get heavier.
-                double extra = Math.Max(0, 1.25 / z - 6) + (px > 64 ? 2.2 : 0);
+                double extra = px > 64 ? 2.2 : Math.Max(0, (px <= 24 ? 1.2 : px <= 32 ? 1.4 : px <= 48 ? 1.7 : 2.1) / z - 6);
                 c.DrawGeometry(tone.Mark.Brush(px <= 64 ? 1 : 0.9), extra > 0 ? new Pen(tone.Mark.Brush(px <= 64 ? 1 : 0.9), Math.Min(extra, 9)) { LineJoin = PenLineJoin.Round } : null, shape); c.Pop();
             }
         }

@@ -6,6 +6,12 @@ public static class More {
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string m);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SystemParametersInfo(uint a, uint b, string c, uint d);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr p, IntPtr after, string c, string t);
+  /// The list of icons on the desktop, wherever Windows has put it.
+  public static IntPtr DesktopList() {
+    foreach (var c in new[] { "Progman", "WorkerW" }) for (IntPtr w = IntPtr.Zero; (w = FindWindowEx(IntPtr.Zero, w, c, null)) != IntPtr.Zero; ) { var v = FindWindowEx(w, IntPtr.Zero, "SHELLDLL_DefView", null); if (v != IntPtr.Zero) return FindWindowEx(v, IntPtr.Zero, "SysListView32", null); }
+    return IntPtr.Zero;
+  }
   public static void Post(string m) { PostMessage((IntPtr)0xffff, RegisterWindowMessage(m), IntPtr.Zero, IntPtr.Zero); }
   public static void Wallpaper(string f) { SystemParametersInfo(0x14, 0, f, 3); }
 }
@@ -17,9 +23,7 @@ function WindowOf($p) { [Win]::Of($p.Id) | Where-Object { [Win]::Title($_) -eq '
 # Clicks a control of the app with the mouse.
 function Press($p, $name) { $e = Named ($A::FromHandle((WindowOf $p))) $name; if (-not $e) { throw "There is no '$name'" }; $x, $y = Middle $e; [Win]::Click($x, $y); Start-Sleep 2 }
 function OnDesktop($name) {
-  $d = [Win]::Of(0) | Where-Object { [Win]::Class($_) -eq 'Progman' } | Select-Object -First 1
-  $e = Named ($A::FromHandle($d)) $name; if ($e) { return $e }
-  foreach ($w in ([Win]::Of(0) | Where-Object { [Win]::Class($_) -eq 'WorkerW' })) { $e = Named ($A::FromHandle($w)) $name; if ($e) { return $e } }
+  $e = Named ($A::FromHandle([More]::DesktopList())) $name; if (-not $e) { throw "There is no '$name' on the desktop" }; return $e
 }
 function Drag($from, $to) {
   [Win]::SetCursorPos($from[0], $from[1]) | Out-Null; Start-Sleep -Milliseconds 200; [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
@@ -41,6 +45,7 @@ function Look($folder) { $i = "$folder\desktop.ini"; $f = Get-Item $folder -Forc
 function LookLink($f) { $g = Get-Item $f -Force; "$($g.Attributes) | $($g.LastWriteTimeUtc.Ticks) | $((Get-FileHash $f).Hash)" }
 function IconOf($f) { (New-Object -ComObject WScript.Shell).CreateShortcut($f).IconLocation }
 
+. "$PSScriptRoot/probe.ps1"
 $gold = "$Root/windows/tests/Core.Tests/palette.json"; $blue = "$Out/blue.json"; (Get-Content $gold -Raw).Replace('#caac7f', '#7fb0ca') | Set-Content $blue
 Snapshot 'window-light' '{}' @{ TIMBRO_LOOK = 'light'; TIMBRO_TAVOLOZZA = $gold }
 Snapshot 'window-dark' '{}' @{ TIMBRO_LOOK = 'dark'; TIMBRO_TAVOLOZZA = $gold }

@@ -20,7 +20,7 @@ static class Program
     {
         engine = new();
         if (Host.Env("SNAPSHOT") is { } path) { Snapshot(path); return; }
-        window = new(engine); engine.Start();
+        Application.Current.ThemeMode = Theme.Dark ? ThemeMode.Dark : ThemeMode.Light; window = new(engine); engine.Start();
         _ = new Tray("\uEB95", "Timbro", window.Show, Menu);
         // Somebody who opens Timbro wants to see it. When Windows opens it at sign-in, it stays quiet.
         if (!Startup.On || Host.Env("PANEL") != null) window.Show();
