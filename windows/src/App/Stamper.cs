@@ -122,7 +122,10 @@ sealed class Stamper
     });
     void Undo(Item i)
     {
-        if (!i.IsShortcut) { folders.Undo(i); Settle(i.Path); return; }
+        if (!i.IsShortcut)
+        {
+            var time = Directory.GetLastWriteTimeUtc(i.Path); folders.Undo(Loosen(i)); Directory.SetLastWriteTimeUtc(i.Path, time); return;
+        }
         if (i.Before is { } b)
         {
             var now = File.ReadAllBytes(i.Path);
@@ -137,22 +140,13 @@ sealed class Stamper
         var s = new Native.SHFOLDERCUSTOMSETTINGS { dwSize = (uint)Marshal.SizeOf<Native.SHFOLDERCUSTOMSETTINGS>(), dwMask = Native.FCSM_ICONFILE, pszIconFile = icon, iIconIndex = index };
         if (Native.SHGetSetFolderCustomSettings(ref s, folder, Native.FCS_FORCEWRITE) is not 0 and var error) Host.Log($"{folder}: folder settings answered {error:x8}");
     }
-    /// The same after an undo. Windows writes the file its own way, so the original goes back over it.
-    static void Settle(string folder)
+    /// Before an undo, Windows itself puts the old icon in the place of Timbro's. Only a real change makes Explorer look again;
+    /// the exact original then goes over it. Not when somebody else has changed the file: then FolderStamp sorts it out.
+    static Item Loosen(Item i)
     {
-        var ini = Path.Combine(folder, "desktop.ini"); if (!File.Exists(ini)) return;
-        var data = File.ReadAllBytes(ini); FileAttributes a = File.GetAttributes(ini), b = File.GetAttributes(folder); DateTime t = File.GetLastWriteTimeUtc(ini), u = Directory.GetLastWriteTimeUtc(folder);
-        try { var (icon, index) = DesktopIni.At(data); Flush(folder, icon, index); }
-        finally
-        {
-            if (!File.Exists(ini) || !File.ReadAllBytes(ini).AsSpan().SequenceEqual(data))
-            {
-                // In place and never empty: Explorer may be reading, and it would remember a folder without an icon.
-                if (File.Exists(ini)) File.SetAttributes(ini, FileAttributes.Normal);
-                using var f = new FileStream(ini, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read); f.Write(data); f.SetLength(data.Length); Host.Log($"{folder}: desktop.ini put back over Windows' own");
-            }
-            File.SetLastWriteTimeUtc(ini, t); File.SetAttributes(ini, a); File.SetAttributes(folder, b); Directory.SetLastWriteTimeUtc(folder, u);
-        }
+        var ini = Path.Combine(i.Path, "desktop.ini"); if (i.Written == null || !File.Exists(ini) || Ico.Hash(File.ReadAllBytes(ini)) != i.Written) return i;
+        var (icon, index) = DesktopIni.At(i.Before?.File); Flush(i.Path, icon, index);
+        return File.Exists(ini) ? i with { Written = Ico.Hash(File.ReadAllBytes(ini)) } : i;
     }
     /// Deletes what Timbro kept for a shortcut.
     void Forget(Item i)

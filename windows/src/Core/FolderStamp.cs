@@ -60,7 +60,9 @@ public sealed class FolderStamp(Func<string, FileAttributes> get, Action<string,
     void Write(string file, byte[] data, FileAttributes? a)
     {
         if (File.Exists(file)) set(file, FileAttributes.Normal); // Windows doesn't write over a hidden file
-        File.WriteAllBytes(file, data); if (a is { } v) set(file, v);
+        // In place and never empty: Explorer may be reading, and it would remember a folder without an icon.
+        using (var f = new FileStream(file, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read)) { f.Write(data); f.SetLength(data.Length); }
+        if (a is { } v) set(file, v);
     }
     /// Removes the icons that Timbro made, except the one in use.
     void Clear(string folder, string? keep)
