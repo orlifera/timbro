@@ -4,6 +4,8 @@
 
 # Timbro
 
+[![Tests](https://raw.githubusercontent.com/orlifera/timbro/badges/tests.svg)](https://github.com/orlifera/timbro/actions/workflows/tests.yml) [![Core coverage](https://raw.githubusercontent.com/orlifera/timbro/badges/coverage.svg)](#tests) [![Version](https://raw.githubusercontent.com/orlifera/timbro/badges/version.svg)](https://github.com/orlifera/timbro/releases/latest)
+
 **Folder and app icons in the colours of your wallpaper.**
 
 Native Swift, for macOS 26 and later on Apple silicon. There is a [version for Windows 11](docs/windows.md) too, in beta.
